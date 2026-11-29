@@ -1,6 +1,6 @@
 [package]
 name = "pulzr-codec-sdk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Write a native Pulzr codec in Rust: bytes in, readings out"
 edition = "2024"
 license.workspace = true

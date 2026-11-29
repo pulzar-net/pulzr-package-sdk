@@ -38,31 +38,43 @@ string (its UTF-8).
 
 | Call | Returns |
 |---|---|
-| `pulzr.md5(data)`, `pulzr.sha1(data)` | the digest, 16 or 20 bytes |
-| `pulzr.hmac('md5' \| 'sha1', key, data)` | the MAC |
+| `pulzr.md5(data)`, `pulzr.sha1(data)`, `pulzr.sha256(data)` | the digest, 16, 20 or 32 bytes |
+| `pulzr.hmac('md5' \| 'sha1' \| 'sha256', key, data)` | the MAC |
 | `pulzr.encrypt(cipher, data)`, `pulzr.decrypt(cipher, data)` | bytes; throws on a key, IV or length the cipher does not take |
+| `pulzr.utf8.encode(text)`, `pulzr.utf8.decode(data)` | bytes, text |
 | `pulzr.base64.encode(data, url?)`, `pulzr.base64.decode(text, url?)` | text, bytes; whitespace and missing padding are forgiven |
 | `pulzr.crc(name, data)` | a number, for `CRC-8/SMBUS`, `CRC-16/MODBUS`, `CRC-16/XMODEM`, `CRC-16/KERMIT`, `CRC-16/IBM-3740`, `CRC-16/ARC`, `CRC-16/IBM-SDLC`, `CRC-32`, `CRC-32/ISCSI`, `CRC-32/MPEG-2` |
 | `pulzr.xml(text)` | `{name, local, attrs, text, children}`; `local` is the name without its prefix |
 | `pulzr.emit(key, value)` | a reading beside `data`; a key `data` has itself wins |
 
-A cipher is `{alg, mode, key, iv, padding}`:
+A cipher is `{alg, mode, key, iv, padding, aad}`:
 
 | `alg` | Key | `mode` |
 |---|---|---|
 | `'des'` | 8 bytes | `'ecb'`, `'cbc'` (default) |
 | `'3des'` | 24 bytes | `'ecb'`, `'cbc'` |
-| `'aes'` | 16, 24 or 32 bytes | `'ecb'`, `'cbc'`, `'ctr'` |
+| `'aes'` | 16, 24 or 32 bytes | `'ecb'`, `'cbc'`, `'ctr'`, `'gcm'` |
 
 `padding` is PKCS#7 for ECB and CBC, on by default; `false` needs whole
-blocks.
+blocks. For GCM, `iv` is the 12-byte nonce and `aad` the associated data
+(none by default); encrypt returns the ciphertext with its 16-byte tag after
+it, and a decrypt whose tag does not match throws.
 
 ## Rust
 
 A native codec is a core WebAssembly module (`wasm32-unknown-unknown`) that
 imports nothing but `pulzr:codec/v1` and exports `memory`, `pulzr_alloc` and
 `pulzr_decode`. The crate writes the exports and wraps the same calls as the
-JavaScript API.
+JavaScript API:
+
+| Rust | JavaScript |
+|---|---|
+| `md5`, `sha1`, `sha256`, `hmac(Hash::Sha256, key, data)` | `pulzr.md5` and the rest |
+| `encrypt(Cipher::Aes, Mode::Cbc, pkcs7, key, iv, data)`, `decrypt(..)` | `pulzr.encrypt`, `pulzr.decrypt` |
+| `aes_gcm_encrypt(key, nonce, aad, data)`, `aes_gcm_decrypt(..)` | the same, `mode: 'gcm'`; `None` when the tag does not match |
+| `base64_encode`, `base64_decode`, `crc`, `xml` | `pulzr.base64`, `pulzr.crc`, `pulzr.xml` |
+
+SHA-256 and AES-GCM need `pulzr-codec-sdk` 0.2.
 
 ```rust
 use pulzr_codec_sdk::{crc, emit_number};
@@ -89,7 +101,7 @@ pulzr_codec_sdk::codec!(decode);
 crate-type = ["cdylib"]
 
 [dependencies]
-pulzr-codec-sdk = "0.1"
+pulzr-codec-sdk = "0.2"
 
 [profile.release]
 opt-level = "s"

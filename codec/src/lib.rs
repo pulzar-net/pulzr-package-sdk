@@ -36,6 +36,18 @@ mod sys {
             data: *const u8,
             len: usize,
         ) -> i32;
+        pub fn aead(
+            alg: i32,
+            flags: i32,
+            key: *const u8,
+            key_len: usize,
+            nonce: *const u8,
+            nonce_len: usize,
+            aad: *const u8,
+            aad_len: usize,
+            data: *const u8,
+            len: usize,
+        ) -> i32;
         pub fn base64(op: i32, data: *const u8, len: usize) -> i32;
         pub fn crc(name: *const u8, name_len: usize, data: *const u8, len: usize) -> i64;
         pub fn xml(data: *const u8, len: usize) -> i32;
@@ -60,6 +72,20 @@ mod sys {
         _: i32,
         _: i32,
         _: i32,
+        _: *const u8,
+        _: usize,
+        _: *const u8,
+        _: usize,
+        _: *const u8,
+        _: usize,
+    ) -> i32 {
+        -1
+    }
+    pub unsafe fn aead(
+        _: i32,
+        _: i32,
+        _: *const u8,
+        _: usize,
         _: *const u8,
         _: usize,
         _: *const u8,
@@ -94,10 +120,14 @@ fn taken(n: i32) -> Option<Vec<u8>> {
     Some(v)
 }
 
+/// A hash for [`hmac`]. A number is never reused: a host older than the
+/// algorithm answers empty, as for any number it does not know.
 #[derive(Clone, Copy)]
 pub enum Hash {
     Md5 = 1,
     Sha1 = 2,
+    /// Since the host of 29 Nov 2026.
+    Sha256 = 3,
 }
 
 pub fn md5(data: &[u8]) -> Vec<u8> {
@@ -106,6 +136,10 @@ pub fn md5(data: &[u8]) -> Vec<u8> {
 
 pub fn sha1(data: &[u8]) -> Vec<u8> {
     taken(unsafe { sys::hash(Hash::Sha1 as i32, data.as_ptr(), data.len()) }).unwrap_or_default()
+}
+
+pub fn sha256(data: &[u8]) -> Vec<u8> {
+    taken(unsafe { sys::hash(Hash::Sha256 as i32, data.as_ptr(), data.len()) }).unwrap_or_default()
 }
 
 pub fn hmac(alg: Hash, key: &[u8], data: &[u8]) -> Vec<u8> {
@@ -185,6 +219,36 @@ pub fn decrypt(
             data.len(),
         )
     })
+}
+
+fn gcm(flags: i32, key: &[u8], nonce: &[u8], aad: &[u8], data: &[u8]) -> Option<Vec<u8>> {
+    taken(unsafe {
+        sys::aead(
+            1,
+            flags,
+            key.as_ptr(),
+            key.len(),
+            nonce.as_ptr(),
+            nonce.len(),
+            aad.as_ptr(),
+            aad.len(),
+            data.as_ptr(),
+            data.len(),
+        )
+    })
+}
+
+/// AES-GCM (SP 800-38D), AES-128, -192 or -256 by the key's length, with a
+/// 12-byte nonce: the ciphertext with its 16-byte tag after it. None for a
+/// key or nonce it does not take.
+pub fn aes_gcm_encrypt(key: &[u8], nonce: &[u8], aad: &[u8], data: &[u8]) -> Option<Vec<u8>> {
+    gcm(0, key, nonce, aad, data)
+}
+
+/// The plain bytes of a ciphertext with its tag after it; None when the tag
+/// does not match the key, nonce and associated data.
+pub fn aes_gcm_decrypt(key: &[u8], nonce: &[u8], aad: &[u8], data: &[u8]) -> Option<Vec<u8>> {
+    gcm(1, key, nonce, aad, data)
 }
 
 pub fn base64_encode(data: &[u8]) -> String {
