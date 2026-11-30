@@ -9,6 +9,12 @@
 //! takes commands on `example/down/<MAC>` (`{"cmd": "reboot", "seq": 10000042}`)
 //! and answers on `example/answer/<MAC>` (`{"seq": 10000042, "ok": true}`).
 //!
+//! It also connects to a beacon it hears and delivers one message in the
+//! beacon's own protocol, `exbeacon` (`{"cmd": "relay", "seq": ..., "mac":
+//! "BC5729049964", "password": "...", "message": {...}}`), answering with the
+//! beacon's `mac` and its `answer`, or `"unreachable": true` when it cannot
+//! reach it. That makes the gateway an executor for a codec's `ble.message`.
+//!
 //! The package translates that into protocol v1: each advert an `up` on the
 //! beacon's `ble:` key, the alive message the gateway's `state`, a `reboot`
 //! intent a command whose `seq` is the intent's `id`, and the answer a
@@ -47,11 +53,20 @@ impl Package for BeaconGateway {
                 key,
                 id,
                 name,
+                params,
                 expires,
                 now,
-                ..
             } => {
-                intent(&adapter, &key, &id, &name, expires, now, &mut answer);
+                intent(
+                    &adapter,
+                    &key,
+                    &id,
+                    &name,
+                    &params,
+                    expires,
+                    now,
+                    &mut answer,
+                );
             }
             _ => {}
         }
@@ -121,8 +136,23 @@ fn from_answer(m: &Value, answer: &mut Answer) {
     let (Some(gw), Some(id)) = (ids::eui_for_mac(mac), correlation::id_for_seq(seq)) else {
         return;
     };
+    // A relay's answer is on the beacon's key, with the beacon's own answer.
+    let beacon = m
+        .get("mac")
+        .and_then(Value::as_str)
+        .and_then(ids::eui_for_mac);
+    let key = match &beacon {
+        Some(b) => ids::key("ble", b),
+        None => ids::key("gw", &gw),
+    };
     let result = if m.get("ok").and_then(Value::as_bool) == Some(true) {
-        v1::CmdResult::ok(&id)
+        match (&beacon, m.get("answer")) {
+            (Some(_), Some(a)) => v1::CmdResult::ok(&id).with_data(json!({"answer": a})),
+            _ => v1::CmdResult::ok(&id),
+        }
+    } else if m.get("unreachable").and_then(Value::as_bool) == Some(true) {
+        // Another gateway in range may reach it: the platform tries the next.
+        v1::CmdResult::failed(&id, "undeliverable", "This gateway cannot reach the beacon")
     } else {
         v1::CmdResult::failed(
             &id,
@@ -132,14 +162,16 @@ fn from_answer(m: &Value, answer: &mut Answer) {
                 .unwrap_or("The gateway refused it"),
         )
     };
-    answer.result(&ids::adapter(PREFIX, &gw), &ids::key("gw", &gw), result);
+    answer.result(&ids::adapter(PREFIX, &gw), &key, result);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn intent(
     adapter: &str,
     key: &str,
     id: &str,
     name: &str,
+    params: &Value,
     expires: Option<f64>,
     now: f64,
     answer: &mut Answer,
@@ -152,7 +184,13 @@ fn intent(
         );
         return;
     }
-    let Some(gw) = key.strip_prefix("gw:").and_then(ids::mac_for_eui) else {
+    // The gateway is the adapter's; the intent's key is the gateway or a beacon.
+    let gw = adapter
+        .strip_prefix(PREFIX)
+        .and_then(|s| s.strip_prefix('-'))
+        .and_then(ids::mac_for_eui);
+    let beacon = key.strip_prefix("ble:").and_then(ids::mac_for_eui);
+    let Some(gw) = gw.filter(|_| key.starts_with("gw:") || beacon.is_some()) else {
         answer.result(
             adapter,
             key,
@@ -172,8 +210,25 @@ fn intent(
         );
         return;
     };
-    match name {
-        "reboot" => {
+    match (name, beacon) {
+        ("ble.message", Some(mac)) => {
+            if params.get("protocol").and_then(Value::as_str) != Some("exbeacon") {
+                answer.result(
+                    adapter,
+                    key,
+                    v1::CmdResult::refused(id, "invalid", "This gateway speaks exbeacon only"),
+                );
+                return;
+            }
+            let mut relay = json!({"cmd": "relay", "seq": seq, "mac": mac,
+                                   "message": params.get("body").cloned().unwrap_or(Value::Null)});
+            if let Some(password) = params.get("password").and_then(Value::as_str) {
+                relay["password"] = password.into();
+            }
+            answer.publish_json(format!("example/down/{gw}"), &relay);
+            answer.result(adapter, key, v1::CmdResult::sent(id));
+        }
+        ("reboot", None) => {
             answer.publish_json(
                 format!("example/down/{gw}"),
                 &json!({"cmd": "reboot", "seq": seq}),

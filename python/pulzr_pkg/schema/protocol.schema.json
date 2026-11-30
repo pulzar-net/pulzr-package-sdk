@@ -358,6 +358,57 @@
       },
       "additionalProperties": false
     },
+    "ipAddress": {
+      "type": "string",
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$"
+    },
+    "ipHttp": {
+      "type": "object",
+      "required": ["address", "method", "path"],
+      "properties": {
+        "address": { "$ref": "#/$defs/ipAddress" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"] },
+        "path": { "type": "string", "pattern": "^/[^\\s]*$", "maxLength": 2048 },
+        "headers": { "type": "object", "maxProperties": 32,
+                     "additionalProperties": { "type": "string", "maxLength": 1024 } },
+        "body": { "type": "string", "maxLength": 65536 },
+        "body_b64": { "type": "string", "contentEncoding": "base64", "maxLength": 87384 },
+        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 },
+        "max_bytes": { "type": "integer", "minimum": 1, "maximum": 49152 },
+        "label": { "type": "string", "maxLength": 96 }
+      },
+      "not": { "required": ["body", "body_b64"] },
+      "additionalProperties": false
+    },
+    "ipTcp": {
+      "type": "object",
+      "required": ["address", "port"],
+      "properties": {
+        "address": { "$ref": "#/$defs/ipAddress" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "send_b64": { "type": "string", "contentEncoding": "base64", "maxLength": 87384 },
+        "until_b64": { "type": "string", "contentEncoding": "base64", "maxLength": 64 },
+        "max_bytes": { "type": "integer", "minimum": 0, "maximum": 49152 },
+        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 },
+        "label": { "type": "string", "maxLength": 96 }
+      },
+      "additionalProperties": false
+    },
+    "ipUdp": {
+      "type": "object",
+      "required": ["address", "port", "send_b64"],
+      "properties": {
+        "address": { "$ref": "#/$defs/ipAddress" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "send_b64": { "type": "string", "contentEncoding": "base64", "maxLength": 2048 },
+        "response": { "type": "boolean" },
+        "max_bytes": { "type": "integer", "minimum": 1, "maximum": 49152 },
+        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 },
+        "label": { "type": "string", "maxLength": 96 }
+      },
+      "additionalProperties": false
+    },
     "zigbeeOta": {
       "type": "object",
       "required": ["url", "sha256"],
@@ -370,20 +421,84 @@
       },
       "additionalProperties": false
     },
-    "radioId": { "type": "string", "pattern": "^(usb|uart|lan)-[a-z0-9._-]{1,96}$" },
+    "bleUuid": { "type": "string", "pattern": "^([0-9a-fA-F]{4}|[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$" },
+    "blePeripheral": { "type": "string", "minLength": 1, "maxLength": 128, "description": "The executor's own name for a peripheral, from its ble.scan" },
+    "bleMessage": {
+      "description": "Deliver one whole message in the device's own protocol (the executor connects, signs in and frames it) and answer ok {answer}; failed undeliverable when this executor cannot reach the device",
+      "type": "object",
+      "required": ["protocol", "body"],
+      "properties": {
+        "protocol": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$" },
+        "device": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "body": { "type": ["object", "array", "string"] },
+        "password": { "type": "string", "maxLength": 256 }
+      },
+      "additionalProperties": false
+    },
+    "bleScan": {
+      "type": "object",
+      "properties": {
+        "services": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/bleUuid" } },
+        "name": { "type": "string", "maxLength": 64 },
+        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 15000 }
+      },
+      "additionalProperties": false
+    },
+    "bleWrite": {
+      "type": "object",
+      "required": ["id", "service", "char", "b64"],
+      "properties": {
+        "id": { "$ref": "#/$defs/blePeripheral" },
+        "service": { "$ref": "#/$defs/bleUuid" },
+        "char": { "$ref": "#/$defs/bleUuid" },
+        "b64": { "type": "string", "contentEncoding": "base64", "maxLength": 2048 },
+        "response": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "bleRead": {
+      "type": "object",
+      "required": ["id", "service", "char"],
+      "properties": {
+        "id": { "$ref": "#/$defs/blePeripheral" },
+        "service": { "$ref": "#/$defs/bleUuid" },
+        "char": { "$ref": "#/$defs/bleUuid" }
+      },
+      "additionalProperties": false
+    },
+    "bleNotify": {
+      "type": "object",
+      "required": ["id", "service", "char"],
+      "properties": {
+        "id": { "$ref": "#/$defs/blePeripheral" },
+        "service": { "$ref": "#/$defs/bleUuid" },
+        "char": { "$ref": "#/$defs/bleUuid" },
+        "count": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "until_b64": { "type": "string", "contentEncoding": "base64", "maxLength": 64 },
+        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 15000 }
+      },
+      "additionalProperties": false
+    },
+    "bleClose": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "$ref": "#/$defs/blePeripheral" } },
+      "additionalProperties": false
+    },
+    "radioId": { "type": "string", "pattern": "^(usb|uart|lan|spi)-[a-z0-9._-]{1,96}$" },
     "detectedRadio": {
       "type": "object",
       "required": ["id", "bus", "state"],
       "properties": {
         "id": { "$ref": "#/$defs/radioId" },
-        "bus": { "enum": ["usb", "uart", "lan"] },
+        "bus": { "enum": ["usb", "uart", "lan", "spi"] },
         "port": { "type": "string", "maxLength": 64 },
         "path": { "type": "string", "maxLength": 64 },
         "adapter": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
         "label": { "type": "string", "maxLength": 120 },
-        "protocol": { "enum": ["zigbee", "zwave", "thread", "ble", null] },
-        "protocols": { "type": "array", "items": { "enum": ["zigbee", "zwave", "thread", "ble"] }, "uniqueItems": true },
-        "ncp": { "enum": ["ezsp", "znp", "deconz", "zwave-serial", "spinel", "hci", null] },
+        "protocol": { "enum": ["zigbee", "zwave", "thread", "ble", "lorawan", null] },
+        "protocols": { "type": "array", "items": { "enum": ["zigbee", "zwave", "thread", "ble", "lorawan"] }, "uniqueItems": true },
+        "ncp": { "enum": ["ezsp", "znp", "deconz", "zwave-serial", "spinel", "hci", "sx130x", null] },
         "firmware": { "type": ["string", "null"], "maxLength": 64 },
         "ezsp": { "type": "integer", "minimum": 0, "maximum": 255 },
         "chip": { "type": "string", "maxLength": 64 },
@@ -473,7 +588,16 @@
         { "if": { "properties": { "name": { "const": "zigbee.zcl" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/zigbeeZcl" } }, "required": ["params"] } },
         { "if": { "properties": { "name": { "const": "zigbee.zdo" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/zigbeeZdo" } }, "required": ["params"] } },
         { "if": { "properties": { "name": { "const": "zigbee.wait" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/zigbeeWait" } }, "required": ["params"] } },
-        { "if": { "properties": { "name": { "const": "zigbee.ota" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/zigbeeOta" } }, "required": ["params"] } }
+        { "if": { "properties": { "name": { "const": "zigbee.ota" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/zigbeeOta" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ip.http" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/ipHttp" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ip.tcp" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/ipTcp" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ip.udp" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/ipUdp" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.message" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleMessage" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.scan" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleScan" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.write" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleWrite" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.read" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleRead" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.notify" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleNotify" } }, "required": ["params"] } },
+        { "if": { "properties": { "name": { "const": "ble.close" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/bleClose" } }, "required": ["params"] } }
       ],
       "additionalProperties": false
     },

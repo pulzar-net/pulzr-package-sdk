@@ -5,7 +5,7 @@
   "description": "A package's gateway.json (manifest) and commands.json (commands). See GATEWAY.md.",
   "$defs": {
     "capability": {
-      "enum": ["settings.read", "settings.write", "settings.profiles", "ble.admit", "reboot", "firmware",
+      "enum": ["settings.read", "settings.write", "settings.profiles", "ble.admit", "ble.search", "ble.gatt", "ble.message", "reboot", "firmware",
                "log", "credentials.rotate", "remote-ui", "shell", "location", "uplink.status", "radio.config"]
     },
     "grant": {
@@ -165,6 +165,11 @@
       "properties": {
         "capability": { "$ref": "#/$defs/capability" },
         "device": { "enum": ["gw", "ble"] },
+        "protocols": {
+          "description": "For capability ble.message: the device protocols this command delivers a whole message in (kbeacon).",
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$" }
+        },
         "label": { "type": "string", "maxLength": 80 },
         "params": {
           "type": "object",
@@ -174,6 +179,11 @@
           }
         }
       },
+      "allOf": [
+        { "if": { "properties": { "capability": { "const": "ble.message" } }, "required": ["capability"] },
+          "then": { "required": ["protocols"], "properties": { "device": { "const": "ble" } } },
+          "else": { "not": { "required": ["protocols"] } } }
+      ],
       "additionalProperties": false
     },
     "commands": {

@@ -2,6 +2,12 @@
   "schema": 1,
   "commands": {
     "reboot": {"capability": "reboot", "device": "gw", "label": "Reboot",
-               "params": {"type": "object", "properties": {}}}
+               "params": {"type": "object", "properties": {}}},
+    "ble.message": {"capability": "ble.message", "protocols": ["exbeacon"], "device": "ble",
+                    "label": "Message to a beacon",
+                    "params": {"type": "object", "required": ["protocol", "body"], "properties": {
+                      "protocol": {"enum": ["exbeacon"]},
+                      "body": {"type": "object", "description": "The exbeacon message."},
+                      "password": {"type": "string", "secret": true, "description": "The beacon's password."}}}}
   }
 }

@@ -76,7 +76,8 @@
   "management": {
     "path": "mqtt",
     "capabilities": [
-      "reboot"
+      "reboot",
+      "ble.message"
     ],
     "commands": "commands.json",
     "concurrency": 1,
@@ -87,7 +88,7 @@
   "adapter": {
     "runtime": "wasm",
     "module": "adapter.wasm",
-    "sha256": "d9790378c454a83210e07da6d2e9416011c022016d6c0830e1891b81733bddc2",
+    "sha256": "f341a941b0eff5d7754c28b8ac52f25aae3b58be2bef6ec52331212bc22e17e8",
     "prefix": "exbg",
     "limits": {
       "fuel": 10000000,

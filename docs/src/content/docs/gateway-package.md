@@ -80,6 +80,51 @@ against the protocol's schema; `publish` messages go only to those gateways'
 own topics. `pulzr-pkg test` checks the same, so what passes there passes in
 the platform.
 
+## Bluetooth for device codecs
+
+A device's codec can set the device up over Bluetooth, in rounds that go to an
+executor: the person's phone, or a gateway that heard the device recently. A
+gateway is one when its package declares a Bluetooth capability. The platform
+matches it against what the device's package says its codec uses, and knows no
+vendor.
+
+| Capability | The gateway | The codec's package uses |
+|---|---|---|
+| `ble.message` | connects to a device it hears, signs in, frames and delivers one whole message in the device's own protocol, and answers with the device's answer | `ble.message:<protocol>` |
+| `ble.gatt` | runs raw GATT operations: `ble.scan`, `ble.write`, `ble.read`, `ble.notify`, `ble.close` | `ble.gatt` |
+
+Declare the capability in `management.capabilities`, and give the command that
+does it that `capability` in `commands.json`. A `ble.message` command also lists
+its `protocols` (required there, allowed nowhere else) and goes to the device's
+key (`device: "ble"`):
+
+```json
+"ble.message": {"capability": "ble.message", "protocols": ["exbeacon"], "device": "ble",
+                "label": "Message to a beacon",
+                "params": {"type": "object", "required": ["protocol", "body"], "properties": {
+                  "protocol": {"enum": ["exbeacon"]},
+                  "body": {"type": "object"},
+                  "password": {"type": "string", "secret": true}}}}
+```
+
+The intent's params are the protocol's (`bleMessage`, `bleScan` … `bleClose` in
+`protocol.schema.json`):
+
+| Intent | Params | Answer |
+|---|---|---|
+| `ble.message` | `protocol`, `body` (the message, in the protocol's own shape), `password` (the device's sign-in, sealed until it is sent) | `ok` with `{answer}`, the device's answer. `failed undeliverable` when this gateway cannot find or reach the device: the platform hands the round to the next gateway that heard it, then to the phone. `failed error` otherwise; `refused invalid` for a protocol it does not speak |
+| `ble.scan` | `services`, `name`, `timeout_ms` (at most 15 000) | `ok` with `{devices: [{id, name, rssi, adv}]}` |
+| `ble.write` | `id`, `service`, `char`, `b64`, `response` | `ok` |
+| `ble.read` | `id`, `service`, `char` | `ok` with `{b64}` |
+| `ble.notify` | `id`, `service`, `char`, `count`, `until_b64`, `timeout_ms` | `ok` with `{frames_b64}` |
+| `ble.close` | `id` | `ok` |
+
+The example's `ble.message` relays an `exbeacon` message through the gateway
+and carries the beacon's MAC back in the answer, so the result lands on the
+beacon's key with nothing remembered. `pulzr-pkg validate` checks
+`commands.json` as the platform does: its schema, and that every command's
+capability is declared.
+
 ## How the console shows the state
 
 The gateway's page reads `state.schema.json` for every fact it shows: a field's

@@ -146,6 +146,8 @@ def validate(path):
             name = (manifest.get('management') or {}).get(f)
             if name and not pathlib.Path(name).exists():
                 problems.append(f'{path}: management.{f} names {name}, which is not here')
+            elif name and f == 'commands':
+                problems += [f'{name}: {p}' for p in check_commands(manifest, json.loads(pathlib.Path(name).read_text()))]
     wasm_path = pathlib.Path('dist') / module.get('module', '')
     loaded = None
     if not wasm_path.is_file():
@@ -165,6 +167,19 @@ def validate(path):
     if problems:
         raise Failed('\n'.join(problems))
     return loaded, manifest, kind, key
+
+
+def check_commands(manifest, commands):
+    """What the platform would refuse in commands.json: its schema, and a command for a
+    capability gateway.json does not declare."""
+    v = jsonschema.Draft202012Validator({**_load('gateway.schema.json'), '$ref': '#/$defs/commands'})
+    out = [f'{"/".join(map(str, e.absolute_path)) or "(top)"}: {e.message}' for e in v.iter_errors(commands)]
+    declared = set((manifest.get('management') or {}).get('capabilities') or ())
+    for name, command in ((commands or {}).get('commands') or {}).items():
+        capability = command.get('capability') if isinstance(command, dict) else None
+        if capability is not None and capability not in declared:
+            out.append(f'{name} is for {capability}, which gateway.json does not declare')
+    return out
 
 
 def cmd_validate(args):
