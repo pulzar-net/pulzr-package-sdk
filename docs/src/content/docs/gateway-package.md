@@ -47,6 +47,12 @@ you set first:
 - `adapter.limits`: fuel and memory per call ([abi.md](/pulzr-package-sdk/abi.html)).
 - `adapter.imports`: `log`, `now`, `state`; never `http` (a gateway's traffic is
   answered in line with every other gateway's).
+- `photo`: how the console pictures the gateway, a file beside the manifest:
+  `{"file": "photo.webp", "credit": "Maker", "license": "Used with attribution; cut out and resized", "source": "https://..."}`.
+  WebP or PNG, at most 256 KiB, the device cut out of its background so it
+  stands on a light or dark page. A model may carry its own `photo`, used for
+  gateways of that model instead. `pulzr-pkg validate` checks each file is
+  there and is what its name says.
 
 ## Events and answers
 
@@ -174,7 +180,7 @@ Every answer is also checked as the platform would check it.
 Tag the manifest's version with the release notes as the tag's message
 (`git tag -a v1.0.0 --cleanup=whitespace -F notes.md`) and push: the workflow builds the module,
 writes its `sha256` into the manifest, checks and tests it, and releases the
-manifest, `commands.json`, the schemas and the module. Pulzr staff add the
+manifest, `commands.json`, the schemas, the photos and the module. Pulzr staff add the
 release to the platform's catalog by its tag, through the Pulzr GitHub App
 installed on your repository (it reads releases, nothing else); an
 organization's admin then installs it.

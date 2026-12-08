@@ -3,7 +3,7 @@
     pulzr-pkg new gateway my-gateway     a gateway support package to start from
     pulzr-pkg new carrier my-carrier     a carrier driver to start from
     pulzr-pkg build                      cargo build for wasm32, the module into dist/, its sha256 into the manifest
-    pulzr-pkg validate                   the manifest, the module's digest, imports, exports and limits
+    pulzr-pkg validate                   the manifest, its files and photos, the module's digest, imports, exports and limits
     pulzr-pkg test                       tests/*.jsonl through the platform's own host
     pulzr-pkg assets                     the files a release must carry, one per line
 
@@ -47,6 +47,44 @@ def _registry():
 
 def _logos(manifest):
     return [manifest[k] for k in ('logo', 'logoDark') if manifest.get(k)]
+
+
+# What the platform takes as a gateway's photo (pulzr-protocol GATEWAY.md, `photo`).
+PHOTO_MAX = 256 * 1024
+
+
+def _photos(manifest):
+    """The photo files a gateway package names, the package's then its models', each once."""
+    found = [(manifest.get('photo') or {}).get('file')]
+    found += [((m or {}).get('photo') or {}).get('file') for m in manifest.get('models') or ()
+              if isinstance(m, dict)]
+    return list(dict.fromkeys(f for f in found if isinstance(f, str) and f))
+
+
+def photo_type(body):
+    """image/webp or image/png by the file's own bytes, else None."""
+    if body[:4] == b'RIFF' and body[8:12] == b'WEBP':
+        return 'image/webp'
+    if body[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'image/png'
+    return None
+
+
+def check_photo(name):
+    """What the platform would refuse in a photo file the manifest names."""
+    path = pathlib.Path(name)
+    if not path.is_file():
+        return [f'names the photo {name}, which is not here']
+    body = path.read_bytes()
+    out = []
+    if len(body) > PHOTO_MAX:
+        out.append(f'{name} is larger than {PHOTO_MAX // 1024} KiB')
+    kind = photo_type(body)
+    if kind is None:
+        out.append(f'{name} is not a WebP or PNG image')
+    elif kind.split('/')[1] != path.suffix.lower().lstrip('.'):
+        out.append(f'{name} is a {kind.split("/")[1].upper()} image named {path.suffix}')
+    return out
 
 
 def manifest_path(args):
@@ -148,6 +186,8 @@ def validate(path):
                 problems.append(f'{path}: management.{f} names {name}, which is not here')
             elif name and f == 'commands':
                 problems += [f'{name}: {p}' for p in check_commands(manifest, json.loads(pathlib.Path(name).read_text()))]
+        for name in _photos(manifest):
+            problems += [f'{path}: {p}' for p in check_photo(name)]
     wasm_path = pathlib.Path('dist') / module.get('module', '')
     loaded = None
     if not wasm_path.is_file():
@@ -309,6 +349,8 @@ def cmd_assets(args):
             files.append(name)
     if _kind == 'carrier':
         files += _logos(manifest)
+    if _kind == 'gateway':
+        files += _photos(manifest)
     files.append(str(pathlib.Path('dist') / manifest[key]['module']))
     print('\n'.join(files))
 

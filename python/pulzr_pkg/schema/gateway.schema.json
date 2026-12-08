@@ -17,6 +17,18 @@
       },
       "additionalProperties": false
     },
+    "photo": {
+      "description": "A photo of the gateway, a file in the release: WebP or PNG, the device cut out of its background (transparent). credit, license and source are shown with it.",
+      "type": "object",
+      "required": ["file", "credit", "license"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.(webp|png)$" },
+        "credit": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "license": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "source": { "type": "string", "pattern": "^https://", "maxLength": 300 }
+      },
+      "additionalProperties": false
+    },
     "manifest": {
       "type": "object",
       "required": ["schema", "id", "version", "name", "vendor", "models", "radios", "identity", "adoption", "data", "management", "adapter"],
@@ -33,11 +45,13 @@
             "required": ["id", "label"],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$" },
-              "label": { "type": "string", "maxLength": 80 }
+              "label": { "type": "string", "maxLength": 80 },
+              "photo": { "$ref": "#/$defs/photo" }
             },
             "additionalProperties": false
           }
         },
+        "photo": { "$ref": "#/$defs/photo" },
         "radios": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["lorawan", "ble", "zigbee", "zwave", "thread", "modbus", "ip"] } },
         "identity": {
           "type": "object",

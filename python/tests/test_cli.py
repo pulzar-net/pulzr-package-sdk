@@ -57,3 +57,23 @@ def test_commands_are_checked_as_the_platform_checks_them():
     assert any('protocols' in p for p in cli.check_commands(EXAMPLE, {'schema': 1, 'commands': {'ble.message': without}}))
     undeclared = {**EXAMPLE, 'management': {**EXAMPLE['management'], 'capabilities': ['reboot']}}
     assert cli.check_commands(undeclared, commands) == ['ble.message is for ble.message, which gateway.json does not declare']
+
+
+def test_a_photo_is_checked_and_released(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    webp = b'RIFF\x10\x00\x00\x00WEBPVP8L' + b'\x00' * 8
+    (tmp_path / 'kg01.webp').write_bytes(webp)
+    (tmp_path / 'kg02.webp').write_bytes(b'\x89PNG\r\n\x1a\n' + b'\x00' * 8)
+    (tmp_path / 'kg03.png').write_bytes(b'GIF89a')
+    (tmp_path / 'big.webp').write_bytes(webp + b'\x00' * cli.PHOTO_MAX)
+    assert cli.check_photo('kg01.webp') == []
+    assert cli.check_photo('missing.webp') == ['names the photo missing.webp, which is not here']
+    assert cli.check_photo('kg02.webp') == ['kg02.webp is a PNG image named .webp']
+    assert cli.check_photo('kg03.png') == ['kg03.png is not a WebP or PNG image']
+    assert cli.check_photo('big.webp') == [f'big.webp is larger than {cli.PHOTO_MAX // 1024} KiB']
+    photo = {'credit': 'Example', 'license': 'Used with attribution'}
+    manifest = {**EXAMPLE, 'photo': {**photo, 'file': 'kg01.webp'},
+                'models': [{'id': 'a', 'label': 'A', 'photo': {**photo, 'file': 'kg01.webp'}},
+                           {'id': 'b', 'label': 'B', 'photo': {**photo, 'file': 'kg03.png'}}]}
+    assert cli._photos(manifest) == ['kg01.webp', 'kg03.png']
+    assert cli._photos(EXAMPLE) == []
