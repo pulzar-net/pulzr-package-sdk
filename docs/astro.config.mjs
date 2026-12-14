@@ -14,11 +14,18 @@ export default defineConfig({
 		starlight({
 			title: 'pulzr-package-sdk',
 			description: 'Build extension modules for the Pulzr platform: gateway support packages and carrier drivers as sandboxed WebAssembly.',
-			plugins: pulzarPlugins({ project: 'pulzr-package-sdk' }),
-			sidebar: [
-				{ label: 'Guides', items: ['gateway-package', 'carrier-driver', 'codec'] },
-				{ label: 'Reference', items: ['abi'] },
-			],
+			plugins: pulzarPlugins({
+				project: 'pulzr-package-sdk',
+				// The header's tabs, each with its own sidebar.
+				tabs: [
+					{
+						label: 'Guides',
+						link: '/pulzr-package-sdk/gateway-package',
+						items: [{ label: 'Guides', items: ['gateway-package', 'carrier-driver', 'codec'] }],
+					},
+					{ label: 'Reference', link: '/pulzr-package-sdk/abi', items: [{ label: 'Reference', items: ['abi'] }] },
+				],
+			}),
 		}),
 	],
 });
