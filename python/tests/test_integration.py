@@ -183,3 +183,29 @@ def test_json_is_a_template_function():
     step = m['login'][0]['form']['steps'][-1]
     step['body'] = '{"user": "{{json:credential.username}}", "pass": "{{json:credential.password}}"}'
     assert errors(m) == [] and login.check_recipes(m) == []
+
+
+def test_a_rotation():
+    m = copy.deepcopy(EXAMPLE)
+    web = m['login'][0]
+    web['rotate'] = {'steps': [{'method': 'POST', 'path': '/password',
+                                'body': 'old={{urlenc:credential.password}}&new={{urlenc:credential.new_password}}'
+                                        '&csrf={{var.csrf}}'}],
+                     'password': {'length': 16, 'symbols': True}}
+    assert errors(m) == [] and login.check_recipes(m) == []
+    web['rotate']['password']['length'] = 8
+    assert errors(m) and login.check_recipes(m) == ['login/0: rotate: password.length is 12 to 64']
+    web['rotate']['password']['length'] = 24
+    web['rotate']['steps'][0]['path'] = '/p?n={{credential.new_password}}'
+    assert login.check_recipes(m) == ['login/0: rotate: step 0: path may not hold a credential']
+    web['rotate']['steps'][0]['path'] = '/password'
+    web['form']['steps'][-1]['body'] = 'p={{credential.new_password}}'
+    assert login.check_recipes(m) == [
+        'login/0: step 1: body uses credential new_password, which the recipe does not name']
+    m = copy.deepcopy(EXAMPLE)
+    m['login'][1]['rotate'] = {'steps': [{'path': '/password'}]}
+    assert login.check_recipes(m) == ['login/1: rotate is for form recipes only']
+    m = copy.deepcopy(EXAMPLE)
+    m['login'][0]['credentials'] = ['username', 'password', 'new_password']
+    assert login.check_recipes(m) == [
+        "login/0: new_password is the platform's to make, not a credential a recipe names"]

@@ -68,6 +68,45 @@ def credentials_in(t):
     return out
 
 
+NEW_PASSWORD = 'new_password'
+
+
+def _check_steps(steps, prefix, names, extra=None):
+    """A form's or a rotation's steps; `extra` is a credential the platform
+    gives them besides those the recipe names."""
+    def named(t, what):
+        for c in credentials_in(t):
+            if c not in names and c != extra:
+                raise Refused(f'{what} uses credential {c}, which the recipe does not name')
+
+    def no_credential(t, what):
+        if credentials_in(t):
+            raise Refused(f'{what} may not hold a credential')
+
+    for i, s in enumerate(steps):
+        at = f'{prefix}step {i}'
+        method = s.get('method', 'GET')
+        if method not in METHODS:
+            raise Refused(f'{at}: {method} is not a method a recipe uses')
+        if not is_path(s.get('path')):
+            raise Refused(f'{at}: path is a path on the device, starting with /')
+        no_credential(s['path'], f'{at}: path')
+        for v in (s.get('headers') or {}).values():
+            named(v, f'{at}: a header')
+        if s.get('body') is not None:
+            named(s['body'], f'{at}: body')
+        for name, c in (s.get('capture') or {}).items():
+            if not ident(name):
+                raise Refused(f'{at}: {name!r} is not a capture\'s name')
+            frm = c.get('from')
+            ok = {'body': 'after' in c and 'before' in c, 'json': 'pointer' in c,
+                  'header': 'name' in c, 'cookie': 'name' in c,
+                  'location': ('after' in c) == ('before' in c)}.get(frm, False)
+            if not ok:
+                raise Refused(f'{at}: capture {name}: body takes after and before, json a pointer, '
+                              'header and cookie a name, location after and before or neither')
+
+
 def check_recipe(r):
     """Raises Refused with what the platform refuses in one recipe."""
     if not ident(str(r.get('id', '')).replace('-', '_')):
@@ -100,28 +139,7 @@ def check_recipe(r):
         steps = form.get('steps') or []
         if not 1 <= len(steps) <= MAX_STEPS:
             raise Refused(f'a form has 1 to {MAX_STEPS} steps')
-        for i, s in enumerate(steps):
-            at = f'step {i}'
-            method = s.get('method', 'GET')
-            if method not in METHODS:
-                raise Refused(f'{at}: {method} is not a method a recipe uses')
-            if not is_path(s.get('path')):
-                raise Refused(f'{at}: path is a path on the device, starting with /')
-            no_credential(s['path'], f'{at}: path')
-            for v in (s.get('headers') or {}).values():
-                named(v, f'{at}: a header')
-            if s.get('body') is not None:
-                named(s['body'], f'{at}: body')
-            for name, c in (s.get('capture') or {}).items():
-                if not ident(name):
-                    raise Refused(f'{at}: {name!r} is not a capture\'s name')
-                frm = c.get('from')
-                ok = {'body': 'after' in c and 'before' in c, 'json': 'pointer' in c,
-                      'header': 'name' in c, 'cookie': 'name' in c,
-                      'location': ('after' in c) == ('before' in c)}.get(frm, False)
-                if not ok:
-                    raise Refused(f'{at}: capture {name}: body takes after and before, json a pointer, '
-                                  'header and cookie a name, location after and before or neither')
+        _check_steps(steps, '', names)
         for v in ((form.get('session') or {}).get('headers') or {}).values():
             no_credential(v, 'a session header')
     check = r.get('check')
@@ -129,6 +147,19 @@ def check_recipe(r):
         if not is_path(check.get('path')):
             raise Refused('check: path is a path on the device, starting with /')
         no_credential(check['path'], 'check: path')
+    if NEW_PASSWORD in names:
+        raise Refused(f"{NEW_PASSWORD} is the platform's to make, not a credential a recipe names")
+    rotate = r.get('rotate')
+    if rotate is not None:
+        if form is None:
+            raise Refused('rotate is for form recipes only')
+        steps = rotate.get('steps') or []
+        if not 1 <= len(steps) <= MAX_STEPS:
+            raise Refused(f'rotate has 1 to {MAX_STEPS} steps')
+        _check_steps(steps, 'rotate: ', names, NEW_PASSWORD)
+        length = (rotate.get('password') or {}).get('length', 24)
+        if not isinstance(length, int) or isinstance(length, bool) or not 12 <= length <= 64:
+            raise Refused('rotate: password.length is 12 to 64')
     logout = r.get('logout')
     if logout is not None:
         if telnet is not None:

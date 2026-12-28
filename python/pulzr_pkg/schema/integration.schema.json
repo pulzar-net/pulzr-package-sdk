@@ -178,6 +178,23 @@
           },
           "additionalProperties": false
         },
+        "rotate": {
+          "type": "object",
+          "description": "How a form recipe's device takes a new password: steps run in a signed-in session, with its captured values and {{credential.new_password}}, which the platform makes and never stores; the platform then signs in afresh with it to prove it took.",
+          "required": ["steps"],
+          "properties": {
+            "steps": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/step" } },
+            "password": {
+              "type": "object",
+              "properties": {
+                "length": { "type": "integer", "minimum": 12, "maximum": 64, "default": 24 },
+                "symbols": { "type": "boolean", "default": false }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "logout": {
           "type": "object",
           "description": "The request that ends a session, sent as the platform closes it: captured values only ({{var.x}}), never a credential. Not for telnet.",
