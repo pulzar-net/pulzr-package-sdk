@@ -25,4 +25,5 @@ test = ["pytest"]
 include = ["pulzr_host*", "pulzr_pkg*"]
 
 [tool.setuptools.package-data]
-pulzr_pkg = ["schema/*", "templates/**/*"]
+# **/* skips names starting with a dot: the templates' .github and .gitignore.
+pulzr_pkg = ["schema/*", "templates/**/*", "templates/**/.*", "templates/**/.*/**/*"]

@@ -21,6 +21,21 @@ jobs:
         run: |
           python -m pip install --quiet "./python[test]"
           python -m pytest -q python/tests
+      - name: The released wheel holds every template file, dotfiles too
+        run: |
+          python -m pip install --quiet build
+          # As release.yml builds it: the wheel from the sdist.
+          python -m build python --outdir "$RUNNER_TEMP/wheel"
+          python - "$RUNNER_TEMP"/wheel/*.whl <<'EOF'
+          import pathlib, sys, zipfile
+          names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+          root = pathlib.Path('python')
+          want = {p.relative_to(root).as_posix() for p in (root / 'pulzr_pkg/templates').rglob('*') if p.is_file()}
+          missing = sorted(want - names)
+          assert not missing, f'not in the wheel: {missing}'
+          assert any(n.endswith('/.gitignore') for n in names)
+          print(f'{len(want)} template files, all in the wheel')
+          EOF
       - name: Guest crate
         run: |
           cargo fmt --all --check
