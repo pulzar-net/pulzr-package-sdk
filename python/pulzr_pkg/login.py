@@ -203,3 +203,35 @@ def check_answer(answer):
     except Refused as e:
         return str(e)
     return None
+
+
+# -- credentials left unmarked ---------------------------------------------------------
+
+SECRET_WORDS = frozenset(('password', 'passphrase', 'passwd', 'secret', 'token', 'key', 'pin'))
+
+
+def marked_secret(prop):
+    """Whether a credentials property is marked secret: writeOnly, or format password."""
+    return isinstance(prop, dict) and (prop.get('writeOnly') is True or prop.get('format') == 'password')
+
+
+def looks_secret(name):
+    """Whether a credential's name reads as a secret: a word of it (by _, - or case) is one."""
+    words = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', str(name)).lower().replace('-', '_').split('_')
+    return any(w in SECRET_WORDS or w.endswith(('password', 'passphrase', 'secret', 'token')) for w in words)
+
+
+def credential_warnings(manifest, key=None):
+    """Credentials that look secret but are left unmarked where another is marked: the
+    platform then takes them as public, shown in sessions and to modules."""
+    out = []
+    places = [('credentials', manifest.get('credentials'))]
+    if key and isinstance(manifest.get(key), dict):
+        places.append((f'{key}.credentials', manifest[key].get('credentials')))
+    for where, schema in places:
+        props = schema.get('properties') if isinstance(schema, dict) else None
+        if not isinstance(props, dict) or not any(marked_secret(p) for p in props.values()):
+            continue
+        out += [f'{where}.properties.{name} looks secret but is not marked writeOnly or format: password, '
+                'so it is taken as public' for name, p in props.items() if not marked_secret(p) and looks_secret(name)]
+    return out
