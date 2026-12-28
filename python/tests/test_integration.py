@@ -202,6 +202,9 @@ def test_a_rotation():
     web['form']['steps'][-1]['body'] = 'p={{credential.new_password}}'
     assert login.check_recipes(m) == [
         'login/0: step 1: body uses credential new_password, which the recipe does not name']
+    del web['check']
+    web['form']['steps'][-1]['body'] = 'p={{credential.password}}'
+    assert login.check_recipes(m) == ['login/0: rotate needs a check: it proves the new password']
     m = copy.deepcopy(EXAMPLE)
     m['login'][1]['rotate'] = {'steps': [{'path': '/password'}]}
     assert login.check_recipes(m) == ['login/1: rotate is for form recipes only']

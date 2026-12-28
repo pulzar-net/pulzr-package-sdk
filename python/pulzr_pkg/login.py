@@ -153,6 +153,8 @@ def check_recipe(r):
     if rotate is not None:
         if form is None:
             raise Refused('rotate is for form recipes only')
+        if check is None:
+            raise Refused('rotate needs a check: it proves the new password')
         steps = rotate.get('steps') or []
         if not 1 <= len(steps) <= MAX_STEPS:
             raise Refused(f'rotate has 1 to {MAX_STEPS} steps')
