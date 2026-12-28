@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "example-hub",
+  "version": "1.0.0",
+  "name": "Example Hub",
+  "vendor": "Example",
+  "description": "A made-up home hub: its status and a reboot through the vendor's cloud, and a sign-in to each of its two web UIs.",
+  "runs": "cloud",
+  "devices": [
+    {"vendor": "Example", "oui": ["00:00:5e"], "mdns": ["_examplehub._tcp"]},
+    {"http": {"title": "Example Hub"}}
+  ],
+  "credentials": {
+    "type": "object",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {"type": "string", "title": "Cloud API key", "writeOnly": true},
+      "username": {"type": "string", "title": "Web UI user"},
+      "password": {"type": "string", "title": "Web UI password", "writeOnly": true}
+    }
+  },
+  "config": {
+    "type": "object",
+    "required": ["hub"],
+    "properties": {"hub": {"type": "string", "title": "Hub ID", "pattern": "^[A-Z0-9]{8}$"}}
+  },
+  "operations": {
+    "status": {"title": "Status", "description": "Online, firmware and uptime, from the vendor's cloud."},
+    "reboot": {"title": "Reboot", "mutates": true}
+  },
+  "login": [
+    {
+      "id": "web",
+      "title": "The hub's own web UI",
+      "match": {"scheme": "http", "port": 80},
+      "credentials": ["username", "password"],
+      "form": {
+        "steps": [
+          {
+            "path": "/login",
+            "capture": {"csrf": {"from": "body", "after": "name=\"csrf\" value=\"", "before": "\""}},
+            "expect": {"status": [200]}
+          },
+          {
+            "method": "POST",
+            "path": "/login",
+            "headers": {"content-type": "application/x-www-form-urlencoded"},
+            "body": "user={{urlenc:credential.username}}&pass={{urlenc:credential.password}}&csrf={{urlenc:var.csrf}}",
+            "expect": {"status": [302], "cookie": "SID", "not_body": "Wrong password"}
+          }
+        ]
+      },
+      "check": {"path": "/api/whoami", "status": [200]},
+      "expired": {"status": [401], "location": "/login"}
+    },
+    {
+      "id": "admin",
+      "title": "The installer's admin UI",
+      "match": {"scheme": "https", "port": 8443},
+      "credentials": ["username", "password"],
+      "wasm": {},
+      "check": {"path": "/admin/api/info", "status": [200]}
+    },
+    {
+      "id": "console",
+      "title": "The hub's service console",
+      "match": {"scheme": "telnet", "port": 23},
+      "credentials": ["username", "password"],
+      "telnet": {
+        "user": "{{credential.username}}",
+        "password": "{{credential.password}}",
+        "success": "hub>",
+        "failure": "Login incorrect"
+      }
+    }
+  ],
+  "module": {
+    "runtime": "wasm", "module": "example_hub.wasm",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "limits": {"fuel": 10000000, "memoryMiB": 16},
+    "imports": ["http"],
+    "http": {"hosts": ["api.example.com"]}
+  }
+}

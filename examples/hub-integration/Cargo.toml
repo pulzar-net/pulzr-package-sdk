@@ -1,0 +1,13 @@
+[package]
+name = "example-hub-integration"
+version = "1.0.0"
+description = "An integration for a made-up home hub: the worked example of an integration package"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pulzr-package = { path = "../../guest" }

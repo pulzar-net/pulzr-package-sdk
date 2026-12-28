@@ -21,7 +21,7 @@ export default defineConfig({
 					{
 						label: 'Guides',
 						link: '/pulzr-package-sdk/gateway-package',
-						items: [{ label: 'Guides', items: ['gateway-package', 'carrier-driver', 'codec'] }],
+						items: [{ label: 'Guides', items: ['gateway-package', 'carrier-driver', 'integration-package', 'codec'] }],
 					},
 					{ label: 'Reference', link: '/pulzr-package-sdk/abi', items: [{ label: 'Reference', items: ['abi'] }] },
 				],

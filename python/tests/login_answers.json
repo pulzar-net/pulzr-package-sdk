@@ -1,0 +1,533 @@
+{
+ "about": "What the platform refuses in a module's answer to a login step: pulzr_pkg.login.check_answer and the Rust host's login::read_answer are both tested against this table.",
+ "cases": [
+  {
+   "answer": {},
+   "refused": "a login answer is {\"login\": {...}}"
+  },
+  {
+   "answer": {
+    "login": 5
+   },
+   "refused": "a login answer is {\"login\": {...}}"
+  },
+  {
+   "answer": {
+    "login": {}
+   },
+   "refused": "login has exactly one of requests, session and error"
+  },
+  {
+   "answer": {
+    "login": {
+     "error": "x",
+     "session": {}
+    }
+   },
+   "refused": "login has exactly one of requests, session and error"
+  },
+  {
+   "answer": {
+    "login": {
+     "error": "the device refused"
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "error": 5
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": []
+    }
+   },
+   "refused": "login.requests is 1 to 8 requests"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      },
+      {
+       "path": "/"
+      }
+     ]
+    }
+   },
+   "refused": "login.requests is 1 to 8 requests"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": {
+      "path": "/"
+     }
+    }
+   },
+   "refused": "login.requests is 1 to 8 requests"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      5
+     ]
+    }
+   },
+   "refused": "a login request is an object"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a"
+      }
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "method": "POST",
+       "path": "/a",
+       "body": "x",
+       "headers": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "method": null,
+       "path": "/a"
+      }
+     ]
+    }
+   },
+   "refused": "a login request's method is text"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "method": 5,
+       "path": "/a"
+      }
+     ]
+    }
+   },
+   "refused": "a login request's method is text"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "method": "TRACE",
+       "path": "/a"
+      }
+     ]
+    }
+   },
+   "refused": "TRACE is not a request a login makes"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "method": "post",
+       "path": "/a"
+      }
+     ]
+    }
+   },
+   "refused": "post is not a request a login makes"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {}
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "a"
+      }
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "//evil.com/"
+      }
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/\\evil.com"
+      }
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a\r\nx: y"
+      }
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": 5
+      }
+     ]
+    }
+   },
+   "refused": "a login request is a path on the device, starting with /"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a",
+       "body": null
+      }
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a",
+       "body": 5
+      }
+     ]
+    }
+   },
+   "refused": "a login request's body is text"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a",
+       "headers": null
+      }
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a",
+       "headers": []
+      }
+     ]
+    }
+   },
+   "refused": "a login request's headers are an object"
+  },
+  {
+   "answer": {
+    "login": {
+     "requests": [
+      {
+       "path": "/a",
+       "headers": {
+        "a": 5
+       }
+      }
+     ]
+    }
+   },
+   "refused": "a login request's headers are text"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": 5
+    }
+   },
+   "refused": "login.session is an object"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {}
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": null,
+      "headers": null
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": true
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": false
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": "yes"
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": 1
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a",
+        "value": "b"
+       }
+      ]
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a",
+        "value": "b",
+        "path": "/"
+       }
+      ]
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a",
+        "value": "b",
+        "path": null
+       }
+      ]
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a",
+        "value": "b",
+        "path": 5
+       }
+      ]
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a"
+       }
+      ]
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       {
+        "name": "a",
+        "value": 5
+       }
+      ]
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "cookies": [
+       "a=b"
+      ]
+     }
+    }
+   },
+   "refused": "session.cookies is true or [{name, value, path?}]"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "headers": {
+       "x-auth": "tok"
+      }
+     }
+    }
+   },
+   "refused": null
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "headers": {
+       "x-auth": 1
+      }
+     }
+    }
+   },
+   "refused": "session.headers are text"
+  },
+  {
+   "answer": {
+    "login": {
+     "session": {
+      "headers": "x"
+     }
+    }
+   },
+   "refused": "session.headers are an object"
+  }
+ ]
+}

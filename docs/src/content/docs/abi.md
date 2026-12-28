@@ -11,7 +11,7 @@ the platform's protocol repository, where its source of truth lives.
 
 Code a third party adds to the platform runs as a WebAssembly module in the
 platform's sandbox, never as a service of its own: a gateway support
-package's adapter ([gateway-package.md](/pulzr-package-sdk/gateway-package.html)), a carrier driver, and whatever kind comes
+package's adapter ([gateway-package.md](/pulzr-package-sdk/gateway-package.html)), a carrier driver, an integration, and whatever kind comes
 next. This is the contract every kind shares: how a module is described in
 its manifest, what it exports, what the host lends it, and what happens when
 it fails. Each kind adds only its events and its answer ([gateway-package.md](/pulzr-package-sdk/gateway-package.html) for gateway packages).
@@ -20,7 +20,7 @@ A module is a WebAssembly core module (`wasm32`), written in any language
 that compiles to one; `pulzr-package` (Rust) hides the plumbing below, and
 nothing here depends on it.
 
-Each kind's events and answers: [gateway packages](/pulzr-package-sdk/gateway-package.html#events-and-answers), [carrier drivers](/pulzr-package-sdk/carrier-driver.html).
+Each kind's events and answers: [gateway packages](/pulzr-package-sdk/gateway-package.html#events-and-answers), [carrier drivers](/pulzr-package-sdk/carrier-driver.html), [integrations](/pulzr-package-sdk/integration-package.html).
 
 ## In the manifest
 

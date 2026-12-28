@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "{{name}}",
+  "version": "0.1.0",
+  "name": "{{name}}",
+  "vendor": "The vendor's name",
+  "description": "What this integration connects, in a sentence, for the catalog.",
+  "runs": "cloud",
+  "devices": [{"vendor": "The vendor's name"}],
+  "credentials": {
+    "type": "object",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {"type": "string", "title": "API key", "writeOnly": true},
+      "username": {"type": "string", "title": "Web UI user"},
+      "password": {"type": "string", "title": "Web UI password", "writeOnly": true}
+    }
+  },
+  "operations": {"check": {"title": "Check the API key"}},
+  "login": [
+    {
+      "id": "web",
+      "credentials": ["username", "password"],
+      "form": {
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/login",
+            "headers": {"content-type": "application/x-www-form-urlencoded"},
+            "body": "username={{urlenc:credential.username}}&password={{urlenc:credential.password}}",
+            "expect": {"status": [200, 302]}
+          }
+        ]
+      }
+    }
+  ],
+  "module": {
+    "runtime": "wasm", "module": "integration.wasm",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "limits": {"fuel": 10000000, "memoryMiB": 16},
+    "imports": ["http"],
+    "http": {"hosts": ["api.example.com"]}
+  }
+}

@@ -1,0 +1,1 @@
+{"name": "an operation it does not implement is a 501", "event": {"op": "reboot", "args": {}, "config": {}, "now": 1795000000.0}, "expect_contains": {"error": {"status": 501}}}

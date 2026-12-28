@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pulzar-net/pulzr-package-sdk/schema/integration.schema.json",
+  "title": "Integration package manifest (integration.json)",
+  "type": "object",
+  "required": ["schema", "id", "version", "name", "vendor", "runs"],
+  "anyOf": [{ "required": ["module"] }, { "required": ["login"] }],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "vendor": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "description": { "type": "string", "maxLength": 400 },
+    "homepage": { "type": "string", "pattern": "^https://" },
+    "logo": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.(svg|png)$" },
+    "logoDark": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.(svg|png)$" },
+    "runs": {
+      "description": "Where the module runs: on the site's box when it talks to gear on the site's network, in the cloud when it talks to a vendor's cloud.",
+      "enum": ["site", "cloud"]
+    },
+    "devices": {
+      "description": "How the platform recognizes the devices it is for, among what discovery found: any one entry matching is a match.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/device" }
+    },
+    "credentials": {
+      "description": "A JSON Schema object: the fields a technician fills in for a device or an account. Operations name them in pz.http requests ({{credential.<name>}}); login recipes name the ones they use. A property with writeOnly or format password is secret.",
+      "type": "object",
+      "required": ["type", "properties"],
+      "properties": {
+        "type": { "const": "object" },
+        "properties": { "type": "object", "propertyNames": { "pattern": "^[a-z_][a-z0-9_]{0,63}$" } }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "A JSON Schema object: the install's settings, not secret, handed to every operation."
+    },
+    "operations": {
+      "description": "What the platform may ask of the module, by name; it asks for no other.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_.]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/operation" }
+    },
+    "login": {
+      "description": "How to sign in to the device's own web UI, one recipe per web server it has.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/recipe" }
+    },
+    "module": {
+      "description": "The extension module (ABI 2): the operations and any wasm login recipe. Its credentials are the manifest's own.",
+      "allOf": [
+        { "$ref": "https://github.com/pulzar-net/pulzr-protocol/schema/extension.schema.json#/$defs/module" },
+        { "not": { "required": ["credentials"] } }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "device": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "vendor": { "type": "string", "description": "As discovery names the vendor (from the MAC's OUI)." },
+        "model": { "type": "string" },
+        "oui": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){2}$" }
+        },
+        "mdns": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "string", "pattern": "^_[a-z0-9-]+\\._(tcp|udp)$" }
+        },
+        "http": {
+          "type": "object",
+          "description": "The device's web server says this: in its page's <title>, or its Server header.",
+          "minProperties": 1,
+          "properties": { "title": { "type": "string" }, "server": { "type": "string" } },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "type": "object",
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "args": { "type": "object", "description": "A JSON Schema object: the operation's args." },
+        "mutates": { "type": "boolean", "description": "It changes the system (a reboot), so the platform asks the technician first and audits it." }
+      },
+      "additionalProperties": false
+    },
+    "path": { "type": "string", "pattern": "^/(?!/)[^\\r\\n]*$" },
+    "template": {
+      "type": "string",
+      "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: before space-separated terms (credential.x, var.x, 'literal'), nestable."
+    },
+    "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S" },
+    "recipe": {
+      "type": "object",
+      "required": ["id"],
+      "oneOf": [{ "required": ["form"] }, { "required": ["wasm"] }, { "required": ["telnet"] }],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z_][a-z0-9_-]{0,63}$" },
+        "title": { "type": "string", "maxLength": 80 },
+        "match": {
+          "type": "object",
+          "description": "Which of the device's web servers it is for.",
+          "properties": {
+            "scheme": { "enum": ["http", "https", "telnet"] },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "path": { "$ref": "#/$defs/path" }
+          },
+          "additionalProperties": false
+        },
+        "credentials": {
+          "description": "The fields of the manifest's credentials it uses; it is given no other.",
+          "type": "array", "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}$" }
+        },
+        "form": {
+          "type": "object",
+          "required": ["steps"],
+          "properties": {
+            "steps": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/step" } },
+            "session": {
+              "type": "object",
+              "properties": {
+                "cookies": { "type": "boolean", "description": "Replay the cookies the steps were given (default true)." },
+                "headers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/template" } }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "wasm": {
+          "type": "object",
+          "description": "The module answers login events: {} for now.",
+          "additionalProperties": false
+        },
+        "telnet": {
+          "type": "object",
+          "description": "A telnet sign-in: user at the login prompt, password at the password prompt, then success or failure. Literal text, matched case-insensitively at the end of what the device sent; never a pattern.",
+          "required": ["user", "password"],
+          "properties": {
+            "user": { "$ref": "#/$defs/template" },
+            "password": { "$ref": "#/$defs/template" },
+            "login_prompt": { "$ref": "#/$defs/prompt", "description": "Default: login: or user name:" },
+            "password_prompt": { "$ref": "#/$defs/prompt", "description": "Default: password:" },
+            "success": { "$ref": "#/$defs/prompt" },
+            "failure": { "$ref": "#/$defs/prompt" }
+          },
+          "additionalProperties": false
+        },
+        "check": {
+          "type": "object",
+          "required": ["path"],
+          "properties": {
+            "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+            "path": { "$ref": "#/$defs/path" },
+            "status": { "$ref": "#/$defs/status" }
+          },
+          "additionalProperties": false
+        },
+        "expired": {
+          "type": "object",
+          "properties": {
+            "status": { "$ref": "#/$defs/status" },
+            "location": { "type": "string" },
+            "body": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "$ref": "#/$defs/path" },
+        "headers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/template" } },
+        "body": { "$ref": "#/$defs/template" },
+        "capture": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z_][a-z0-9_]{0,63}$" },
+          "additionalProperties": { "$ref": "#/$defs/capture" }
+        },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "status": { "$ref": "#/$defs/status" },
+            "cookie": { "type": "string" },
+            "body": { "type": "string" },
+            "not_body": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "capture": {
+      "type": "object",
+      "required": ["from"],
+      "oneOf": [
+        { "properties": { "from": { "const": "body" } }, "required": ["after", "before"] },
+        { "properties": { "from": { "const": "json" } }, "required": ["pointer"] },
+        { "properties": { "from": { "enum": ["header", "cookie"] } }, "required": ["name"] },
+        { "properties": { "from": { "const": "location" } } }
+      ],
+      "properties": {
+        "from": { "enum": ["body", "json", "header", "cookie", "location"] },
+        "after": { "type": "string", "minLength": 1 },
+        "before": { "type": "string", "minLength": 1 },
+        "pointer": { "type": "string", "pattern": "^(/.*)?$" },
+        "name": { "type": "string", "minLength": 1 }
+      },
+      "dependentRequired": { "after": ["before"], "before": ["after"] },
+      "additionalProperties": false
+    }
+  }
+}

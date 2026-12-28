@@ -1,5 +1,5 @@
 # The host and CLI (pytest), the guest crate (fmt, clippy, tests), the worked
-# example and both templates through pulzr-pkg exactly as a package's own CI
+# examples and the templates through pulzr-pkg exactly as a package's own CI
 # runs it.
 name: ci
 on:
@@ -30,15 +30,19 @@ jobs:
         run: cargo package -p pulzr-package -p pulzr-codec-sdk
       - name: The worked codec builds for the platform
         run: cargo build -p example-sensor-codec --release --target wasm32-unknown-unknown
-      - name: The worked example, through the action's own steps
+      - name: The worked gateway package, through the action's own steps
         uses: ./
         with:
           working-directory: examples/beacon-gateway
-      - name: Both templates, against this checkout's crate
+      - name: The worked integration, through the action's own steps
+        uses: ./
+        with:
+          working-directory: examples/hub-integration
+      - name: The templates, against this checkout's crate
         run: |
           set -euo pipefail
           root="$PWD"
-          for kind in gateway carrier; do
+          for kind in gateway carrier integration; do
             dir="$RUNNER_TEMP/t-$kind"
             (cd "$RUNNER_TEMP" && pulzr-pkg new "$kind" "t-$kind")
             sed -i "s|^pulzr-package = .*|pulzr-package = { path = \"$root/guest\" }|" "$dir/Cargo.toml"

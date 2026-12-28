@@ -1,7 +1,7 @@
 [package]
 name = "pulzr-package"
-version = "0.1.0"
-description = "Write Pulzr extension modules (gateway support packages, carrier drivers) in Rust: the ABI, typed events and answers, host calls and helpers"
+version = "0.2.0"
+description = "Write Pulzr extension modules (gateway support packages, carrier drivers, integrations) in Rust: the ABI, typed events and answers, host calls and helpers"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
