@@ -1,6 +1,7 @@
 """The host against small modules written by hand in the WebAssembly text
 format, one per thing under test."""
 
+import base64
 import json
 import logging
 
@@ -100,13 +101,14 @@ def test_state_per_install_its_quota_and_ttl(host):
 
 
 class FakeSession:
-    def __init__(self, body=b'pong s3cret'):
+    def __init__(self, body=b'pong s3cret', headers=None):
         self.requests, self.body = [], body
+        self.headers = headers or {'Content-Type': 'text/plain'}
 
     def request(self, method, url, headers=None, data=None, timeout=None, allow_redirects=True, stream=False):
         assert allow_redirects is False
         self.requests.append((method, url, headers, data))
-        body = self.body
+        body, headers = self.body, self.headers
 
         class Raw:
             def read(self, n, decode_content=True):
@@ -115,7 +117,7 @@ class FakeSession:
         class R:
             status_code = 200
             raw = Raw()
-            headers = {'Content-Type': 'text/plain'}
+        R.headers = headers
         return R()
 
 
@@ -168,6 +170,27 @@ def test_http_refuses_what_is_not_declared(host):
                                                                               credentials={'api_key': 'k'})
         assert answer['status'] == 0 and answer['error'], req
     assert not session.requests
+
+
+def test_http_refuses_a_host_a_url_parser_reads_otherwise(host):
+    session = FakeSession()
+    for url in ('https://evil.com\\.example.com/x', 'https://evil.com%2f.example.com/',
+                'https://evil.com\t.example.com/', 'https://evil.com_.example.com/'):
+        answer = http_module(host, {'url': url}, hosts=('*.example.com',)) \
+            .instance('x', session=session).call({'event': 'tick'}, credentials={'api_key': 'k'})
+        assert answer == {'status': 0, 'error': 'only *.example.com, over HTTPS'}, url
+    assert not session.requests
+
+
+def test_http_hides_what_it_filled_in_wherever_it_is_echoed(host):
+    basic = base64.b64encode(b's3cret:s3cret').decode()
+    session = FakeSession(body=f'Basic {basic}'.encode(),
+                          headers={'X-Echo': 's3cret', 'X-Auth': f'Basic {basic}'})
+    m = http_module(host, {'url': 'https://api.example.com/',
+                           'headers': {'Authorization': 'Basic {{basic:api_key:api_key}}'}})
+    answer = m.instance('org-a', session=session).call({'event': 'tick'}, credentials={'api_key': 's3cret'})
+    assert answer == {'status': 200, 'headers': {'x-echo': '[credential]', 'x-auth': 'Basic [credential]'},
+                      'body': 'Basic [credential]'}
 
 
 def test_http_batches_and_caches(host):

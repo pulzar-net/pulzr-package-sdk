@@ -7,6 +7,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+from urllib3.util import parse_url
 
 TIMEOUT_S = 15
 MAX_BODY = 4 * 1024 * 1024
@@ -18,7 +19,7 @@ METHODS = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
 
 PLACEHOLDER = re.compile(
     r'\{\{(credential\.([a-z_][a-z0-9_]{0,63})|basic:([a-z_][a-z0-9_]{0,63}):([a-z_][a-z0-9_]{0,63}))\}\}')
-_URL = re.compile(r'^https://([^/:?#@]+)(:443)?([/?#].*)?$')
+_URL = re.compile(r'^https://([A-Za-z0-9.-]+)(:443)?([/?#].*)?$')
 
 
 class HttpError(Exception):
@@ -71,8 +72,20 @@ def _substitute(text, creds, used):
         if user not in creds or password not in creds:
             raise HttpError('no credential for that basic placeholder')
         used.update((str(creds[user]), str(creds[password])))
-        return base64.b64encode(f'{creds[user]}:{creds[password]}'.encode()).decode()
+        encoded = base64.b64encode(f'{creds[user]}:{creds[password]}'.encode()).decode()
+        used.add(encoded)
+        return encoded
     return PLACEHOLDER.sub(one, text)
+
+
+def _dialled(url, host):
+    """Whether the URL parser requests uses reads the same host as the
+    allow-list check did."""
+    try:
+        dialled = parse_url(url).host
+    except ValueError:
+        return False
+    return (dialled or '').lower() == host.lower()
 
 
 def cache_key(namespace, url):
@@ -108,7 +121,7 @@ class Http:
         method = str(req.get('method') or 'GET').upper()
         url = str(req.get('url') or '')
         m = _URL.match(url)
-        if not m or not self.allowed(m.group(1)):
+        if not m or not self.allowed(m.group(1)) or not _dialled(url, m.group(1)):
             raise HttpError(f'only {", ".join(sorted(self.hosts)) or "no host"}, over HTTPS')
         if PLACEHOLDER.search(url):
             raise HttpError('a credential may not go in a URL')
@@ -140,11 +153,15 @@ class Http:
         meter['http_bytes_in'] += len(raw)
         if len(raw) > MAX_BODY:
             return {'status': 0, 'error': 'The response is too large.'}
-        text = raw.decode('utf-8', errors='replace')
-        for secret in used | {str(v) for v in creds.values()}:
-            if len(secret) >= 4:
+        secrets = sorted((s for s in used | {str(v) for v in creds.values()} if len(s) >= 4),
+                         key=lambda s: (-len(s), s))
+
+        def scrub(text):
+            for secret in secrets:
                 text = text.replace(secret, '[credential]')
-        out = {'status': r.status_code, 'headers': {k.lower(): v for k, v in r.headers.items()}, 'body': text}
+            return text
+        out = {'status': r.status_code, 'headers': {k.lower(): scrub(v) for k, v in r.headers.items()},
+               'body': scrub(raw.decode('utf-8', errors='replace'))}
         if ttl > 0 and self.cache is not None and r.status_code == 200:
             self.cache.put(key, out, min(ttl, MAX_CACHE_S))
         return out
