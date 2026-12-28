@@ -71,8 +71,15 @@ A recipe says how to get a session from a device's web server: the cookies
 and headers the platform then sends on every request it forwards there. The
 platform runs it when a session is needed, keeps the session on its side,
 and runs it again when an answer shows the session is gone. The technician's
-browser never sees the credentials, and the module never sees them outside a
-login.
+browser never sees the credentials, and the module never sees them at all.
+
+The credentials marked secret (`writeOnly` or `format: password`) are kept out
+of what a login hands on: a session holding one is refused, a module reading
+a device's answer sees `[credential]` where one was echoed, and a step's path
+may not hold one. The same goes for what a template made of them that reads
+them back (`basic:`, `b64:`, `urlenc:`; a digest does not). An unmarked one,
+such as a user name, may appear in a session or a page. A manifest that marks
+none has every credential secret.
 
 ```json
 {
