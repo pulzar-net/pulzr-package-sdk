@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["guest", "codec", "examples/beacon-gateway", "examples/sensor-codec"]
+members = ["guest", "codec", "examples/beacon-gateway", "examples/hub-integration", "examples/sensor-codec"]
 
 [workspace.package]
 edition = "2021"

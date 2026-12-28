@@ -2,13 +2,15 @@
 
     pulzr-pkg new gateway my-gateway     a gateway support package to start from
     pulzr-pkg new carrier my-carrier     a carrier driver to start from
+    pulzr-pkg new integration my-hub     an integration to start from
     pulzr-pkg build                      cargo build for wasm32, the module into dist/, its sha256 into the manifest
     pulzr-pkg validate                   the manifest, its files and photos, the module's digest, imports, exports and limits
     pulzr-pkg test                       tests/*.jsonl through the platform's own host
     pulzr-pkg assets                     the files a release must carry, one per line
 
 Run in the package's directory. The manifest is `gateway.json` for a gateway
-package, `driver.json` for a carrier driver (`--manifest` for another).
+package, `driver.json` for a carrier driver, `integration.json` for an
+integration (`--manifest` for another).
 """
 
 import argparse
@@ -23,10 +25,13 @@ import jsonschema
 
 import pulzr_host
 
+from . import login
+
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA = HERE / 'schema'
 TEMPLATES = HERE / 'templates'
-KINDS = {'gateway.json': ('gateway', 'adapter'), 'driver.json': ('carrier', 'driver')}
+KINDS = {'gateway.json': ('gateway', 'adapter'), 'driver.json': ('carrier', 'driver'),
+         'integration.json': ('integration', 'module')}
 PROTOCOL_KINDS = {'up': 'up', 'state': 'state', 'settings': 'settings', 'event': 'event', 'cmd/res': 'cmdResult'}
 
 
@@ -93,15 +98,19 @@ def manifest_path(args):
     for name in KINDS:
         if pathlib.Path(name).exists():
             return pathlib.Path(name)
-    raise Failed('no gateway.json or driver.json here (--manifest names another)')
+    raise Failed('no gateway.json, driver.json or integration.json here (--manifest names another)')
 
 
-def kind_of(path, manifest):
+def kind_of(path, manifest, module=True):
+    """The kind and its module's key. An integration may have no module (login
+    recipes alone): its key is then None, unless `module` says one is needed."""
     kind, key = KINDS.get(path.name, ('other', None))
+    if kind == 'integration' and 'module' not in manifest and not module:
+        return kind, None
     if key is None:
         key = next((k for k, v in manifest.items() if isinstance(v, dict) and v.get('runtime') == 'wasm'), None)
     if key is None or not isinstance(manifest.get(key), dict):
-        raise Failed(f'{path}: no module object (adapter, driver, or one with "runtime": "wasm")')
+        raise Failed(f'{path}: no module object (adapter, driver, module, or one with "runtime": "wasm")')
     return kind, key
 
 
@@ -122,7 +131,8 @@ def cmd_new(args):
             # `{{name}}` as a package name.
             if f.suffix == '.tmpl':
                 f.rename(f.with_suffix(''))
-    print(f'{target}: a {args.kind} {"package" if args.kind == "gateway" else "driver"}. '
+    what = {'gateway': 'package', 'carrier': 'driver', 'integration': 'integration'}[args.kind]
+    print(f'{target}: a {args.kind} {what}. '
           f'Next: cd {target} && pulzr-pkg build && pulzr-pkg test')
 
 
@@ -131,7 +141,10 @@ def cmd_new(args):
 def cmd_build(args):
     path = manifest_path(args)
     manifest = json.loads(path.read_text())
-    _kind, key = kind_of(path, manifest)
+    _kind, key = kind_of(path, manifest, module=False)
+    if key is None:
+        print(f'{path}: no module to build')
+        return
     run = ['cargo', 'build', '--release', '--target', 'wasm32-unknown-unknown']
     print('$', ' '.join(run))
     subprocess.run(run, check=True)
@@ -159,23 +172,29 @@ def cmd_build(args):
 def validate(path):
     """The loaded module and the manifest, or raises Failed with every reason."""
     manifest = json.loads(path.read_text())
-    kind, key = kind_of(path, manifest)
+    kind, key = kind_of(path, manifest, module=False)
     problems = []
     if kind == 'gateway':
         schema = _load('gateway.schema.json')
         v = jsonschema.Draft202012Validator({**schema, '$ref': '#/$defs/manifest'})
-    elif kind == 'carrier':
-        v = jsonschema.Draft202012Validator(_load('carrier.schema.json'), registry=_registry())
+    elif kind in ('carrier', 'integration'):
+        v = jsonschema.Draft202012Validator(_load(f'{kind}.schema.json'), registry=_registry())
     else:
         schema = _load('extension.schema.json')
         v = jsonschema.Draft202012Validator({**schema, '$ref': '#/$defs/module'})
-    target = manifest if kind in ('gateway', 'carrier') else manifest[key]
+    target = manifest if kind in ('gateway', 'carrier', 'integration') else manifest[key]
     problems += [f'{path}: {"/".join(map(str, e.absolute_path)) or "(top)"}: {e.message}'
                  for e in v.iter_errors(target)]
+    if kind == 'integration':
+        problems += [f'{path}: {p}' for p in login.check_recipes(manifest)]
+    if key is None:
+        if problems:
+            raise Failed('\n'.join(problems))
+        return None, manifest, kind, key
     module = manifest[key]
     if kind == 'gateway' and 'http' in (module.get('imports') or ()):
         problems.append(f'{path}: a gateway package may not import http (EXTENSIONS.md)')
-    if kind == 'carrier':
+    if kind in ('carrier', 'integration'):
         for f in _logos(manifest):
             if not pathlib.Path(f).is_file():
                 problems.append(f'{path}: names the logo {f}, which is not here')
@@ -279,6 +298,17 @@ def check_carrier_answer(answer):
     return out
 
 
+def check_integration_answer(event, answer):
+    """What the platform refuses in an integration's answer: an operation's is a
+    carrier's shape, a login step's is login.check_answer's."""
+    if 'op' in event:
+        return [p.replace('a carrier answer', 'an integration answer') for p in check_carrier_answer(answer)]
+    if event.get('event') == 'login':
+        why = login.check_answer(answer)
+        return [why] if why else []
+    return []
+
+
 def _topic_matches(flt, topic):
     f, t = flt.split('/'), topic.split('/')
     for i, level in enumerate(f):
@@ -291,6 +321,8 @@ def _topic_matches(flt, topic):
 
 def cmd_test(args):
     loaded, manifest, kind, _key = validate(manifest_path(args))
+    if loaded is None:
+        raise Failed('an integration with no module has nothing to test')
     files = sorted(pathlib.Path('tests').glob('*.jsonl'))
     if not files:
         raise Failed('no tests/*.jsonl')
@@ -320,6 +352,8 @@ def cmd_test(args):
                     problems += check_gateway_answer(manifest, answer)
                 elif kind == 'carrier':
                     problems += check_carrier_answer(answer)
+                elif kind == 'integration':
+                    problems += check_integration_answer(case['event'], answer)
                 if 'expect' in case and answer != case['expect']:
                     problems.append(f'expected {json.dumps(case["expect"])}\n           got {json.dumps(answer)}')
                 if 'expect_contains' in case and not _matches(case['expect_contains'], answer):
@@ -341,26 +375,27 @@ def cmd_test(args):
 def cmd_assets(args):
     path = manifest_path(args)
     manifest = json.loads(path.read_text())
-    _kind, key = kind_of(path, manifest)
+    _kind, key = kind_of(path, manifest, module=False)
     files = [str(path)]
     for f in ('settings', 'state', 'commands'):
         name = (manifest.get('management') or {}).get(f)
         if name:
             files.append(name)
-    if _kind == 'carrier':
+    if _kind in ('carrier', 'integration'):
         files += _logos(manifest)
     if _kind == 'gateway':
         files += _photos(manifest)
-    files.append(str(pathlib.Path('dist') / manifest[key]['module']))
+    if key is not None:
+        files.append(str(pathlib.Path('dist') / manifest[key]['module']))
     print('\n'.join(files))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='pulzr-pkg', description=__doc__.split('\n\n')[0])
-    parser.add_argument('--manifest', help='the manifest, if not gateway.json or driver.json')
+    parser.add_argument('--manifest', help='the manifest, if not gateway.json, driver.json or integration.json')
     sub = parser.add_subparsers(dest='command', required=True)
     new = sub.add_parser('new', help='start a package from a template')
-    new.add_argument('kind', choices=['gateway', 'carrier'])
+    new.add_argument('kind', choices=['gateway', 'carrier', 'integration'])
     new.add_argument('name')
     sub.add_parser('build', help='build the module for wasm32 into dist/ and record its sha256')
     sub.add_parser('validate', help='check the manifest and the module')

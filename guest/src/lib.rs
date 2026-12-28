@@ -2,7 +2,8 @@
 //!
 //! An extension module is code a third party adds to the Pulzr platform, run
 //! in the platform's WebAssembly sandbox: a gateway support package's adapter
-//! (another vendor's gateway, translated into protocol v1) or a carrier driver.
+//! (another vendor's gateway, translated into protocol v1), a carrier driver,
+//! or an integration ([`integration`]).
 //! This crate hides the ABI ([`abi`], `docs/src/content/docs/abi.md`): implement [`Package`],
 //! name your type in [`export!`], and build for `wasm32-unknown-unknown`.
 //!
@@ -33,6 +34,7 @@ pub mod abi;
 pub mod correlation;
 pub mod host;
 pub mod ids;
+pub mod integration;
 pub mod settings;
 pub mod v1;
 

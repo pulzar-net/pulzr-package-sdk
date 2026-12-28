@@ -1,5 +1,5 @@
 name: Pulzr extension module
-description: Build, validate and test a Pulzr extension module (a gateway support package or a carrier driver) and, on a version tag, release exactly the files the platform installs from.
+description: Build, validate and test a Pulzr extension module (a gateway support package, a carrier driver or an integration) and, on a version tag, release exactly the files the platform installs from.
 branding:
   icon: package
   color: blue
@@ -11,7 +11,7 @@ inputs:
     description: "'true' to publish a GitHub release for the tag (the tag must be v<the manifest's version>)."
     default: 'false'
   manifest:
-    description: The manifest, if not gateway.json or driver.json.
+    description: The manifest, if not gateway.json, driver.json or integration.json.
     default: ''
 runs:
   using: composite
