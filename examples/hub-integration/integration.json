@@ -58,7 +58,6 @@
       "title": "The installer's admin UI",
       "match": {"scheme": "https", "port": 8443},
       "credentials": ["username", "password"],
-      "tls": {"verify": false},
       "wasm": {},
       "check": {"path": "/admin/api/info", "status": [200]}
     }

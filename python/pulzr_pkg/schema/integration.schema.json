@@ -123,14 +123,6 @@
           "type": "array", "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}$" }
         },
-        "tls": {
-          "type": "object",
-          "properties": {
-            "verify": { "type": "boolean", "description": "false for a device's own certificate." },
-            "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The certificate's SHA-256 (DER), pinned when not verified." }
-          },
-          "additionalProperties": false
-        },
         "form": {
           "type": "object",
           "required": ["steps"],

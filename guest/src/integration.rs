@@ -8,10 +8,14 @@
 //!   requests to make on the device ([`LoginStep::requests`]), the session to
 //!   keep ([`LoginStep::session`]) or why signing in failed.
 //!
-//! A login step carries the credentials the recipe names, so the platform
-//! runs it in an instance of its own, dropped after the login: `pz.http`,
-//! `pz.state` and `pz.log` answer nothing there, and its requests go only to
-//! the device, by path.
+//! A login step never carries a credential: the module names one in a
+//! request's headers or body as a placeholder ([`LoginStep::credential`],
+//! hashed or encoded with the template functions, `{{sha256hex:'nonce' ':'
+//! credential.password}}`), and the platform fills it in on the way to the
+//! device, replacing any the device echoes before the module reads it. The
+//! platform also runs each login in an instance of its own, dropped after
+//! it: `pz.http`, `pz.state` and `pz.log` answer nothing there, and its
+//! requests go only to the device, by path.
 //!
 //! ```no_run
 //! use pulzr_package::integration::{self, Call, LoginStep};
@@ -146,8 +150,8 @@ pub struct LoginStep {
     pub recipe: String,
     /// The device's origin, `https://10.0.0.5`.
     pub origin: String,
-    /// The credentials the recipe names, opened for this login only.
-    pub credentials: Map<String, Value>,
+    /// The names of the credentials the recipe names; never their values.
+    pub credentials: Vec<String>,
     /// 0 first; each step answers the requests the step before asked for.
     pub step: u32,
     /// The device's responses to the last step's requests, in their order.
@@ -167,9 +171,11 @@ impl LoginStep {
             origin: s("origin"),
             credentials: v
                 .get("credentials")
-                .and_then(Value::as_object)
-                .cloned()
-                .unwrap_or_default(),
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c.as_str().map(str::to_string))
+                .collect(),
             step: v.get("step").and_then(Value::as_u64).unwrap_or(0) as u32,
             responses: v
                 .get("responses")
@@ -193,9 +199,13 @@ impl LoginStep {
         }
     }
 
-    /// A credential the recipe names, as text.
-    pub fn credential(&self, name: &str) -> Option<&str> {
-        self.credentials.get(name).and_then(Value::as_str)
+    /// The placeholder for a credential the recipe names, `{{credential.<name>}}`,
+    /// for a request's headers or body: the platform fills it in.
+    pub fn credential(&self, name: &str) -> Option<String> {
+        self.credentials
+            .iter()
+            .any(|c| c == name)
+            .then(|| format!("{{{{credential.{name}}}}}"))
     }
 
     pub fn get(path: impl Into<String>) -> LoginRequest {
@@ -268,6 +278,13 @@ impl LoginStep {
     }
 }
 
+/// `text` as a template's literal term, `'text'`, for a value the device gave
+/// (a nonce) inside a placeholder: None when it holds a `'` or braces, which a
+/// literal cannot.
+pub fn literal(text: &str) -> Option<String> {
+    (!text.contains(['\'', '{', '}'])).then(|| format!("'{text}'"))
+}
+
 fn login(body: Value) -> Answer {
     let mut a = Answer::default();
     a.extra.insert("login".into(), body);
@@ -287,13 +304,19 @@ mod tests {
         );
         let login = Event::from_value(
             json!({"event": "login", "recipe": "api", "origin": "https://d",
-            "credentials": {"password": "pw"}, "step": 1,
+            "credentials": ["password"], "step": 1,
             "responses": [{"status": 200, "headers": {"set-cookie": "sid=abc; Path=/"}, "body": "{\"nonce\": \"n\"}"}]}),
         );
         let Some(Call::Login(step)) = Call::from_event(&login) else {
             panic!()
         };
-        assert_eq!((step.step, step.credential("password")), (1, Some("pw")));
+        assert_eq!(
+            (step.step, step.credential("password")),
+            (1, Some("{{credential.password}}".to_string()))
+        );
+        assert_eq!(step.credential("pin"), None);
+        assert_eq!(literal("n0nce").as_deref(), Some("'n0nce'"));
+        assert_eq!(literal("it's"), None);
         assert_eq!(step.responses[0].json().unwrap()["nonce"], "n");
         assert_eq!(step.cookie("sid").as_deref(), Some("abc"));
         assert_eq!(

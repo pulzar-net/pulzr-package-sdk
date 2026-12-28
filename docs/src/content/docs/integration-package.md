@@ -88,9 +88,8 @@ login.
 | Key | |
 |---|---|
 | `id` | the recipe's name, unique in the manifest |
-| `match` | which of the device's web servers it is for: `scheme`, `port`, `path` |
+| `match` | which of the device's web servers it is for (`scheme`, `port`, `path`): a filter; the platform picks the origin, and how its certificate is checked, per device |
 | `credentials` | the fields of the manifest's `credentials` it uses; it is given no other |
-| `tls` | `verify: false` for a device's own certificate, with `fingerprint` (its SHA-256) to pin it |
 | `form` or `wasm` | how to sign in: declared steps, or the module, one step at a time |
 | `check` | a request that shows the session works |
 | `expired` | how a forwarded answer shows the session is gone: a `status`, a redirect to a `location`, or text in the `body`; without it, a 401 |
@@ -136,9 +135,17 @@ The platform sends a `login` event:
 
 ```json
 {"event": "login", "recipe": "admin", "origin": "https://10.0.0.5:8443",
- "credentials": {"username": "admin", "password": "..."},
+ "credentials": ["username", "password"],
  "step": 0, "responses": []}
 ```
+
+It never holds a credential, only the names of those the recipe names. A
+request names one as a placeholder in its headers or body, in the form
+recipes' template language, and the platform fills it in on the way to the
+device: a challenge's answer is
+`{{sha256hex:'<nonce>' ':' credential.password}}`. A credential may not go in
+a request's path, and one the device echoes is replaced before the module
+reads the response.
 
 and the module answers with requests to make on the device (up to 8, whose
 responses come in the next step's `responses`), the session to keep, or why
@@ -150,13 +157,15 @@ signing in failed:
 {"login": {"error": "the hub refused the user or password"}}
 ```
 
-`integration::Call::Login` reads the event; `LoginStep::requests`,
-`LoginStep::session` (`&["*"]` keeps every cookie the device set) and
-`LoginStep::fail` write the answers. A login step holds the credentials in
-the clear, so the platform runs it in an instance of its own, made for the
-login and dropped after it: there `pz.http`, `pz.state` and `pz.log` answer
-nothing, its requests go only to the device, and an error is scrubbed of the
-credentials before anyone sees it. A login has at most 16 steps.
+`integration::Call::Login` reads the event. `LoginStep::credential` gives a
+credential's placeholder, `integration::literal` quotes what the device sent
+for use inside one (refusing what a literal cannot hold), and
+`LoginStep::requests`, `LoginStep::session` (`&["*"]` keeps every cookie the
+device set) and `LoginStep::fail` write the answers. The platform runs each
+login in an instance of its own as well, made for it and dropped after it:
+there `pz.http`, `pz.state` and `pz.log` answer nothing, its requests go only
+to the device, and an error is scrubbed of the credentials before anyone sees
+it. A login has at most 16 steps.
 
 ## Testing
 
@@ -166,7 +175,7 @@ step's as above. A test of a wasm recipe sends the `login` event itself,
 with the responses a device would give:
 
 ```json
-{"name": "it asks for the challenge first", "event": {"event": "login", "recipe": "admin", "origin": "https://10.0.0.5:8443", "credentials": {"username": "admin", "password": "hunter2"}, "step": 0, "responses": []}, "expect": {"login": {"requests": [{"method": "GET", "path": "/auth/challenge"}]}}}
+{"name": "it asks for the challenge first", "event": {"event": "login", "recipe": "admin", "origin": "https://10.0.0.5:8443", "credentials": ["username", "password"], "step": 0, "responses": []}, "expect": {"login": {"requests": [{"method": "GET", "path": "/auth/challenge"}]}}}
 ```
 
 `pulzr-pkg validate` checks the recipes as the platform does: their schema,

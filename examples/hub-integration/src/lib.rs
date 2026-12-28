@@ -14,12 +14,12 @@
 //! `POST /auth/answer` with `{"user", "digest"}`, the digest being
 //! `sha256hex(nonce ":" password)`, gives `{"token"}`, sent on every request
 //! after as `x-auth-token`. That one is the `admin` recipe's, answered here
-//! one step at a time.
+//! one step at a time; the digest is a placeholder the platform fills in, so
+//! the password never reaches this module.
 
 use pulzr_package::host::{self, Request};
-use pulzr_package::integration::{self, Call, LoginStep};
+use pulzr_package::integration::{self, literal, Call, LoginStep};
 use pulzr_package::{export, json, Answer, Event, Package, Value};
-use sha2::{Digest, Sha256};
 
 const API: &str = "https://api.example.com/v1/hubs";
 
@@ -69,15 +69,6 @@ fn op(name: &str, config: &Value) -> Answer {
     }
 }
 
-/// `sha256hex(nonce ":" password)`.
-pub fn digest(nonce: &str, password: &str) -> String {
-    let mut h = Sha256::new();
-    h.update(nonce.as_bytes());
-    h.update(b":");
-    h.update(password.as_bytes());
-    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
-}
-
 fn admin_login(step: &LoginStep) -> Answer {
     let last = step.responses.first();
     match step.step {
@@ -87,14 +78,17 @@ fn admin_login(step: &LoginStep) -> Answer {
                 .filter(|r| r.status == 200)
                 .and_then(|r| r.json())
                 .and_then(|v| v.get("nonce").and_then(Value::as_str).map(str::to_string));
-            let (Some(nonce), Some(user), Some(password)) = (
-                nonce,
+            let (Some(nonce), Some(user)) = (
+                nonce.as_deref().and_then(literal),
                 step.credential("username"),
-                step.credential("password"),
             ) else {
                 return step.fail("the hub gave no challenge");
             };
-            let body = json!({"user": user, "digest": digest(&nonce, password)});
+            if step.credential("password").is_none() {
+                return step.fail("the recipe names no password");
+            }
+            let digest = format!("{{{{sha256hex:{nonce} ':' credential.password}}}}");
+            let body = json!({"user": user, "digest": digest});
             step.requests([LoginStep::post("/auth/answer", body.to_string())
                 .header("content-type", "application/json")])
         }
