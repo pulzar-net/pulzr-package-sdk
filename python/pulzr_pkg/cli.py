@@ -187,6 +187,8 @@ def validate(path):
                  for e in v.iter_errors(target)]
     if kind == 'integration':
         problems += [f'{path}: {p}' for p in login.check_recipes(manifest)]
+    for w in login.credential_warnings(manifest, key):
+        print(f'{path}: warning: {w}', file=sys.stderr)
     if key is None:
         if problems:
             raise Failed('\n'.join(problems))

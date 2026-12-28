@@ -80,6 +80,9 @@ may not hold one. The same goes for what a template made of them that reads
 them back (`basic:`, `b64:`, `urlenc:`; a digest does not). An unmarked one,
 such as a user name, may appear in a session or a page. A manifest that marks
 none has every credential secret.
+`pulzr-pkg validate` warns of an unmarked one whose name reads as a secret
+(`api_key`, `token`, `pin`, a password) when another is marked, as it would
+then be taken as public.
 
 ```json
 {

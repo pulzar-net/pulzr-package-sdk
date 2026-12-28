@@ -136,3 +136,26 @@ def test_login_answers_as_the_shared_table_has_them():
     table = json.loads((pathlib.Path(__file__).parent / 'login_answers.json').read_text())
     for case in table['cases']:
         assert login.check_answer(case['answer']) == case['refused'], case['answer']
+
+
+def test_a_secret_looking_credential_left_unmarked_is_warned_of():
+    assert [n for n in ('password', 'api_key', 'apiKey', 'pin_code', 'access-token', 'clientSecret', 'passwd')
+            if not login.looks_secret(n)] == []
+    assert [n for n in ('username', 'keyboard_layout', 'host', 'spinner', 'account_id')
+            if login.looks_secret(n)] == []
+    assert login.credential_warnings(EXAMPLE) == []
+    m = copy.deepcopy(EXAMPLE)
+    del m['credentials']['properties']['api_key']['writeOnly']
+    assert login.credential_warnings(m) == [
+        'credentials.properties.api_key looks secret but is not marked writeOnly or format: password, '
+        'so it is taken as public']
+    # Marking none leaves every one secret: nothing to warn of.
+    for prop in m['credentials']['properties'].values():
+        prop.pop('writeOnly', None)
+        prop.pop('format', None)
+    assert login.credential_warnings(m) == []
+    carrier = {'driver': {'credentials': {'type': 'object', 'properties': {
+        'token': {'type': 'string'}, 'pin': {'type': 'string', 'format': 'password'}}}}}
+    assert login.credential_warnings(carrier, 'driver') == [
+        'driver.credentials.properties.token looks secret but is not marked writeOnly or format: password, '
+        'so it is taken as public']
