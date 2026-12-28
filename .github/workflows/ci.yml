@@ -21,10 +21,11 @@ jobs:
         run: |
           python -m pip install --quiet "./python[test]"
           python -m pytest -q python/tests
-      - name: The wheel holds every template file, dotfiles too
+      - name: The released wheel holds every template file, dotfiles too
         run: |
           python -m pip install --quiet build
-          python -m build python --wheel --outdir "$RUNNER_TEMP/wheel"
+          # As release.yml builds it: the wheel from the sdist.
+          python -m build python --outdir "$RUNNER_TEMP/wheel"
           python - "$RUNNER_TEMP"/wheel/*.whl <<'EOF'
           import pathlib, sys, zipfile
           names = set(zipfile.ZipFile(sys.argv[1]).namelist())
