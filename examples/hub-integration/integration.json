@@ -60,6 +60,18 @@
       "credentials": ["username", "password"],
       "wasm": {},
       "check": {"path": "/admin/api/info", "status": [200]}
+    },
+    {
+      "id": "console",
+      "title": "The hub's service console",
+      "match": {"scheme": "telnet", "port": 23},
+      "credentials": ["username", "password"],
+      "telnet": {
+        "user": "{{credential.username}}",
+        "password": "{{credential.password}}",
+        "success": "hub>",
+        "failure": "Login incorrect"
+      }
     }
   ],
   "module": {

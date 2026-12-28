@@ -7,6 +7,7 @@ import re
 
 MAX_STEPS = 16
 MAX_REQUESTS = 8
+MAX_PROMPT = 64
 METHODS = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
 FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:')
 _IDENT = re.compile(r'[a-z_][a-z0-9_]{0,63}')
@@ -70,8 +71,8 @@ def check_recipe(r):
     """Raises Refused with what the platform refuses in one recipe."""
     if not ident(str(r.get('id', '')).replace('-', '_')):
         raise Refused(f'{r.get("id")!r} is not a recipe id')
-    if ('form' in r) == ('wasm' in r):
-        raise Refused('a recipe is a form or a wasm one, exactly one')
+    if sum(k in r for k in ('form', 'wasm', 'telnet')) != 1:
+        raise Refused('a recipe is a form, a wasm or a telnet one, exactly one')
     names = r.get('credentials') or []
 
     def named(t, what):
@@ -83,6 +84,16 @@ def check_recipe(r):
         if credentials_in(t):
             raise Refused(f'{what} may not hold a credential')
 
+    telnet = r.get('telnet')
+    if telnet is not None:
+        named(telnet.get('user', ''), 'telnet: user')
+        named(telnet.get('password', ''), 'telnet: password')
+        for what in ('login_prompt', 'password_prompt', 'success', 'failure'):
+            p = telnet.get(what)
+            if p is not None and (not str(p).strip() or len(str(p)) > MAX_PROMPT):
+                raise Refused(f'telnet: {what} is 1 to {MAX_PROMPT} characters')
+        if 'check' in r or 'expired' in r:
+            raise Refused("a telnet recipe has no check or expired: those are HTTP's")
     form = r.get('form')
     if form is not None:
         steps = form.get('steps') or []

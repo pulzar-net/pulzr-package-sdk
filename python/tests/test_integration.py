@@ -46,7 +46,7 @@ def test_a_recipe_is_a_form_or_a_wasm_one():
     m = copy.deepcopy(EXAMPLE)
     m['login'][1]['form'] = m['login'][0]['form']
     assert errors(m)
-    assert login.check_recipes(m) == ['login/1: a recipe is a form or a wasm one, exactly one']
+    assert login.check_recipes(m) == ['login/1: a recipe is a form, a wasm or a telnet one, exactly one']
 
 
 def test_a_recipe_uses_only_the_credentials_it_names():
@@ -116,3 +116,17 @@ def test_an_operation_s_answer_is_a_carrier_s_shape():
     op = {'op': 'status', 'args': {}, 'config': {}, 'now': 0.0}
     assert cli.check_integration_answer(op, {'ok': {'online': True}}) == []
     assert cli.check_integration_answer(op, {}) == ['an integration answer has exactly one of ok and error']
+
+
+def test_a_telnet_recipe():
+    m = copy.deepcopy(EXAMPLE)
+    console = next(r for r in m['login'] if 'telnet' in r)
+    console['check'] = {'path': '/'}
+    assert login.check_recipes(m) == ["login/2: a telnet recipe has no check or expired: those are HTTP's"]
+    del console['check']
+    console['telnet']['password'] = '{{credential.pin}}'
+    assert login.check_recipes(m) == [
+        'login/2: telnet: password uses credential pin, which the recipe does not name']
+    console['telnet']['password'] = '{{credential.password}}'
+    console['telnet']['login_prompt'] = 'x' * 65
+    assert errors(m) and login.check_recipes(m) == ['login/2: telnet: login_prompt is 1 to 64 characters']

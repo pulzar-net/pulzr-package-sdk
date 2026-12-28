@@ -90,8 +90,8 @@ login.
 | `id` | the recipe's name, unique in the manifest |
 | `match` | which of the device's web servers it is for (`scheme`, `port`, `path`): a filter; the platform picks the origin, and how its certificate is checked, per device |
 | `credentials` | the fields of the manifest's `credentials` it uses; it is given no other |
-| `form` or `wasm` | how to sign in: declared steps, or the module, one step at a time |
-| `check` | a request that shows the session works |
+| `form`, `wasm` or `telnet` | how to sign in: declared HTTP steps, the module one step at a time, or a telnet console's prompts |
+| `check` | a request that shows the session works (not for telnet) |
 | `expired` | how a forwarded answer shows the session is gone: a `status`, a redirect to a `location`, or text in the `body`; without it, a 401 |
 
 The platform signs in to Basic and Digest auth by itself: a device whose
@@ -166,6 +166,28 @@ login in an instance of its own as well, made for it and dropped after it:
 there `pz.http`, `pz.state` and `pz.log` answer nothing, its requests go only
 to the device, and an error is scrubbed of the credentials before anyone sees
 it. A login has at most 16 steps.
+
+### Telnet recipes
+
+A device's console over telnet: the user at its login prompt, the password at
+its password prompt, then optionally text that shows it worked or failed.
+
+```json
+{
+  "id": "console",
+  "match": {"scheme": "telnet", "port": 23},
+  "credentials": ["username", "password"],
+  "telnet": {"user": "{{credential.username}}", "password": "{{credential.password}}",
+             "success": "hub>", "failure": "Login incorrect"}
+}
+```
+
+`login_prompt` (default `login:` or `user name:`), `password_prompt` (default
+`password:`), `success` and `failure` are literal text of up to 64
+characters, matched case-insensitively at the end of what the device sent:
+never a pattern, so a package cannot hand the platform a slow one. `user`
+and `password` are templates, as a form's body. The platform runs the
+session itself and keeps it; a telnet recipe has no `check` or `expired`.
 
 ## Testing
 

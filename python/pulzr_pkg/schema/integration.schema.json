@@ -101,10 +101,11 @@
       "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: before space-separated terms (credential.x, var.x, 'literal'), nestable."
     },
     "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S" },
     "recipe": {
       "type": "object",
       "required": ["id"],
-      "oneOf": [{ "required": ["form"] }, { "required": ["wasm"] }],
+      "oneOf": [{ "required": ["form"] }, { "required": ["wasm"] }, { "required": ["telnet"] }],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z_][a-z0-9_-]{0,63}$" },
         "title": { "type": "string", "maxLength": 80 },
@@ -112,7 +113,7 @@
           "type": "object",
           "description": "Which of the device's web servers it is for.",
           "properties": {
-            "scheme": { "enum": ["http", "https"] },
+            "scheme": { "enum": ["http", "https", "telnet"] },
             "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
             "path": { "$ref": "#/$defs/path" }
           },
@@ -142,6 +143,20 @@
         "wasm": {
           "type": "object",
           "description": "The module answers login events: {} for now.",
+          "additionalProperties": false
+        },
+        "telnet": {
+          "type": "object",
+          "description": "A telnet sign-in: user at the login prompt, password at the password prompt, then success or failure. Literal text, matched case-insensitively at the end of what the device sent; never a pattern.",
+          "required": ["user", "password"],
+          "properties": {
+            "user": { "$ref": "#/$defs/template" },
+            "password": { "$ref": "#/$defs/template" },
+            "login_prompt": { "$ref": "#/$defs/prompt", "description": "Default: login: or user name:" },
+            "password_prompt": { "$ref": "#/$defs/prompt", "description": "Default: password:" },
+            "success": { "$ref": "#/$defs/prompt" },
+            "failure": { "$ref": "#/$defs/prompt" }
+          },
           "additionalProperties": false
         },
         "check": {
