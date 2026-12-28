@@ -130,3 +130,9 @@ def test_a_telnet_recipe():
     console['telnet']['password'] = '{{credential.password}}'
     console['telnet']['login_prompt'] = 'x' * 65
     assert errors(m) and login.check_recipes(m) == ['login/2: telnet: login_prompt is 1 to 64 characters']
+
+
+def test_login_answers_as_the_shared_table_has_them():
+    table = json.loads((pathlib.Path(__file__).parent / 'login_answers.json').read_text())
+    for case in table['cases']:
+        assert login.check_answer(case['answer']) == case['refused'], case['answer']

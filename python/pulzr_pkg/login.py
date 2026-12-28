@@ -22,7 +22,8 @@ def ident(s):
 
 
 def is_path(p):
-    return isinstance(p, str) and p.startswith('/') and not p.startswith('//') and '\r' not in p and '\n' not in p
+    return (isinstance(p, str) and p.startswith('/') and not p.startswith('//')
+            and not any(c in p for c in '\r\n\\'))
 
 
 def _expr_credentials(s):
@@ -176,7 +177,11 @@ def check_answer(answer):
             if not isinstance(reqs, list) or not 1 <= len(reqs) <= MAX_REQUESTS:
                 return f'login.requests is 1 to {MAX_REQUESTS} requests'
             for r in reqs:
-                method = r.get('method', 'GET') if isinstance(r, dict) else None
+                if not isinstance(r, dict):
+                    return 'a login request is an object'
+                method = r.get('method', 'GET')
+                if not isinstance(method, str):
+                    return "a login request's method is text"
                 if method not in METHODS:
                     return f'{method} is not a request a login makes'
                 if not is_path(r.get('path')):
@@ -186,13 +191,15 @@ def check_answer(answer):
                 _strings(r.get('headers'), 'a login request\'s headers')
             return None
         session = login['session']
-        cookies = session.get('cookies') if isinstance(session, dict) else None
+        if not isinstance(session, dict):
+            return 'login.session is an object'
+        cookies = session.get('cookies')
         if cookies is not None and not isinstance(cookies, bool) and not (
                 isinstance(cookies, list) and all(
                     isinstance(c, dict) and isinstance(c.get('name'), str) and isinstance(c.get('value'), str)
-                    and isinstance(c.get('path', ''), str) for c in cookies)):
+                    and isinstance(c.get('path'), (str, type(None))) for c in cookies)):
             return 'session.cookies is true or [{name, value, path?}]'
-        _strings(session.get('headers') if isinstance(session, dict) else None, 'session.headers')
+        _strings(session.get('headers'), 'session.headers')
     except Refused as e:
         return str(e)
     return None
