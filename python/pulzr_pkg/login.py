@@ -9,7 +9,7 @@ MAX_STEPS = 16
 MAX_REQUESTS = 8
 MAX_PROMPT = 64
 METHODS = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
-FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:')
+FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:', 'json:')
 _IDENT = re.compile(r'[a-z_][a-z0-9_]{0,63}')
 
 
@@ -129,6 +129,20 @@ def check_recipe(r):
         if not is_path(check.get('path')):
             raise Refused('check: path is a path on the device, starting with /')
         no_credential(check['path'], 'check: path')
+    logout = r.get('logout')
+    if logout is not None:
+        if telnet is not None:
+            raise Refused('a telnet recipe has no logout: closing its session ends it')
+        method = logout.get('method', 'GET')
+        if method not in METHODS:
+            raise Refused(f'logout: {method} is not a method a recipe uses')
+        if not is_path(logout.get('path')):
+            raise Refused('logout: path is a path on the device, starting with /')
+        no_credential(logout['path'], 'logout: path')
+        for v in (logout.get('headers') or {}).values():
+            no_credential(v, 'logout: a header')
+        if logout.get('body') is not None:
+            no_credential(logout['body'], 'logout: body')
 
 
 def check_recipes(manifest):

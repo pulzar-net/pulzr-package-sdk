@@ -98,7 +98,7 @@
     "path": { "type": "string", "pattern": "^/(?!/)[^\\r\\n]*$" },
     "template": {
       "type": "string",
-      "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: before space-separated terms (credential.x, var.x, 'literal'), nestable."
+      "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: json: before space-separated terms (credential.x, var.x, 'literal'), nestable."
     },
     "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
     "prompt": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S" },
@@ -175,6 +175,18 @@
             "status": { "$ref": "#/$defs/status" },
             "location": { "type": "string" },
             "body": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "logout": {
+          "type": "object",
+          "description": "The request that ends a session, sent as the platform closes it: captured values only ({{var.x}}), never a credential. Not for telnet.",
+          "required": ["path"],
+          "properties": {
+            "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+            "path": { "$ref": "#/$defs/path" },
+            "headers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/template" } },
+            "body": { "$ref": "#/$defs/template" }
           },
           "additionalProperties": false
         }

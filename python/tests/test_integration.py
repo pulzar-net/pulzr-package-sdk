@@ -159,3 +159,27 @@ def test_a_secret_looking_credential_left_unmarked_is_warned_of():
     assert login.credential_warnings(carrier, 'driver') == [
         'driver.credentials.properties.token looks secret but is not marked writeOnly or format: password, '
         'so it is taken as public']
+
+
+def test_a_logout_from_captured_values_only():
+    m = copy.deepcopy(EXAMPLE)
+    web = m['login'][0]
+    web['logout'] = {'method': 'POST', 'path': '/logout?t={{urlenc:var.csrf}}', 'headers': {'x-csrf': '{{var.csrf}}'}}
+    assert errors(m) == [] and login.check_recipes(m) == []
+    web['logout']['body'] = 'p={{credential.password}}'
+    assert login.check_recipes(m) == ['login/0: logout: body may not hold a credential']
+    web['logout'] = {'path': '//evil.com/'}
+    assert login.check_recipes(m) == ['login/0: logout: path is a path on the device, starting with /']
+    web['logout'] = {'path': '/logout', 'cookies': True}
+    assert errors(m)
+    console = next(r for r in m['login'] if 'telnet' in r)
+    web['logout'] = {'path': '/logout'}
+    console['logout'] = {'path': '/logout'}
+    assert login.check_recipes(m) == ['login/2: a telnet recipe has no logout: closing its session ends it']
+
+
+def test_json_is_a_template_function():
+    m = copy.deepcopy(EXAMPLE)
+    step = m['login'][0]['form']['steps'][-1]
+    step['body'] = '{"user": "{{json:credential.username}}", "pass": "{{json:credential.password}}"}'
+    assert errors(m) == [] and login.check_recipes(m) == []
