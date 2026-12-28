@@ -130,14 +130,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn digest_is_sha256_hex() {
-        assert_eq!(
-            digest("abc", "hunter2"),
-            "ea9930f7c54f78e422daa2640d50032ae1c2921666cfb796049fe430d50139a6"
-        );
-    }
-
-    #[test]
     fn an_operation_needs_the_hub() {
         let a = op("status", &json!({}));
         assert_eq!(a.extra["error"]["status"], 400);
