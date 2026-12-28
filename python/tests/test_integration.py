@@ -212,3 +212,27 @@ def test_a_rotation():
     m['login'][0]['credentials'] = ['username', 'password', 'new_password']
     assert login.check_recipes(m) == [
         "login/0: new_password is the platform's to make, not a credential a recipe names"]
+
+
+def test_a_rotation_and_a_logout_use_only_what_was_captured():
+    m = copy.deepcopy(EXAMPLE)
+    web = m['login'][0]
+    web['rotate'] = {'steps': [{'method': 'POST', 'path': '/password',
+                                'body': 'n={{urlenc:credential.new_password}}&t={{var.nope}}'}]}
+    assert login.check_recipes(m) == [
+        'login/0: rotate: step 0: body uses var nope, which no step before it captures']
+    web['rotate']['steps'] = [
+        {'path': '/start', 'capture': {'tok': {'from': 'cookie', 'name': 'tok'}}},
+        {'method': 'POST', 'path': '/password', 'headers': {'x-tok': '{{var.tok}}'},
+         'body': 'n={{urlenc:credential.new_password}}&csrf={{var.csrf}}'}]
+    assert login.check_recipes(m) == []
+    web['logout'] = {'path': '/logout?t={{var.tok}}'}
+    assert login.check_recipes(m) == ['login/0: logout: path uses var tok, which no form step captures']
+    web['logout'] = {'path': '/logout?t={{urlenc:var.csrf}}'}
+    assert login.check_recipes(m) == []
+
+
+def test_a_manifest_may_not_declare_new_password():
+    m = copy.deepcopy(EXAMPLE)
+    m['credentials']['properties']['new_password'] = {'type': 'string'}
+    assert login.check_recipes(m) == ["credentials declares new_password, which is the platform's to make"]

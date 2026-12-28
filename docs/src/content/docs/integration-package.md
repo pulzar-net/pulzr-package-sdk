@@ -103,8 +103,8 @@ then be taken as public.
 | `form`, `wasm` or `telnet` | how to sign in: declared HTTP steps, the module one step at a time, or a telnet console's prompts |
 | `check` | a request that shows the session works (not for telnet) |
 | `expired` | how a forwarded answer shows the session is gone: a `status`, a redirect to a `location`, or text in the `body`; without it, a 401 |
-| `rotate` | how the device takes a new password (form recipes only): `steps`, run in a signed-in session with its captured values and `{{credential.new_password}}`, and the `password` to make (`length` 12 to 64, default 24; `symbols`). The platform makes the password, runs the steps, then signs in afresh with it and runs `check` to prove it took, putting the old one back if not. A recipe with `rotate` needs a `check`: a device that answers 200 to any password would prove nothing |
-| `logout` | the request that ends a session, sent as the platform closes it: `method`, `path`, `headers`, `body`, from captured values only (`{{var.x}}`), never a credential (not for telnet) |
+| `rotate` | how the device takes a new password (form recipes only): `steps`, run in a signed-in session with its captured values and `{{credential.new_password}}`, and the `password` to make (`length` 12 to 64, default 24; `symbols`). The platform makes the password, runs the steps, then signs in afresh with it and runs `check` to prove it took, putting the old one back if not. A recipe with `rotate` needs a `check`: a device that answers 200 to any password would prove nothing. Each `{{var.x}}` a rotate step uses must be captured by a form step or an earlier rotate step, so a rotation never fails halfway on one; a manifest may not declare `new_password` |
+| `logout` | the request that ends a session, sent as the platform closes it: `method`, `path`, `headers`, `body`, from values a form step captured (`{{var.x}}`), never a credential (not for telnet) |
 
 The platform signs in to Basic and Digest auth by itself: a device whose
 whole login is one of those needs no recipe.
