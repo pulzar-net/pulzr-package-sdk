@@ -77,7 +77,7 @@ The credentials marked secret (`writeOnly` or `format: password`) are kept out
 of what a login hands on: a session holding one is refused, a module reading
 a device's answer sees `[credential]` where one was echoed, and a step's path
 may not hold one. The same goes for what a template made of them that reads
-them back (`basic:`, `b64:`, `urlenc:`; a digest does not). An unmarked one,
+them back (`basic:`, `b64:`, `urlenc:`, `json:`; a digest does not). An unmarked one,
 such as a user name, may appear in a session or a page. A manifest that marks
 none has every credential secret.
 `pulzr-pkg validate` warns of an unmarked one whose name reads as a secret
@@ -103,6 +103,8 @@ then be taken as public.
 | `form`, `wasm` or `telnet` | how to sign in: declared HTTP steps, the module one step at a time, or a telnet console's prompts |
 | `check` | a request that shows the session works (not for telnet) |
 | `expired` | how a forwarded answer shows the session is gone: a `status`, a redirect to a `location`, or text in the `body`; without it, a 401 |
+| `rotate` | how the device takes a new password (form recipes only): `steps`, run in a signed-in session with its captured values and `{{credential.new_password}}`, and the `password` to make (`length` 12 to 64, default 24; `symbols`). The platform makes the password, runs the steps, then signs in afresh with it and runs `check` to prove it took, putting the old one back if not. A recipe with `rotate` needs a `check`: a device that answers 200 to any password would prove nothing. Each `{{var.x}}` a rotate step uses must be captured by a form step or an earlier rotate step, so a rotation never fails halfway on one; a manifest may not declare `new_password` |
+| `logout` | the request that ends a session, sent as the platform closes it: `method`, `path`, `headers`, `body`, from values a form step captured (`{{var.x}}`), never a credential (not for telnet) |
 
 The platform signs in to Basic and Digest auth by itself: a device whose
 whole login is one of those needs no recipe.
@@ -125,8 +127,10 @@ Up to 16 steps, each a request on the device, by path:
 - `headers` and `body` are templates. `{{credential.<name>}}` is a credential
   the recipe names, `{{var.<name>}}` a value an earlier step captured.
   `{{basic:<user>:<password>}}` is a Basic `Authorization` value. Before space-separated
-  terms, `md5hex:`, `sha1hex:`, `sha256hex:`, `b64:` and `urlenc:` apply a
+  terms, `md5hex:`, `sha1hex:`, `sha256hex:`, `b64:`, `urlenc:` and `json:` apply a
   function, and nest: `{{md5hex:credential.username ':' var.realm ':' credential.password}}`.
+  `json:` escapes for inside a JSON string, quotes not included:
+  `{"pass": "{{json:credential.password}}"}` holds any password.
   A `path` and the session's headers may not hold a credential.
 - `capture` names values from the response: `from` `body` between `after` and
   `before`, `json` at a JSON `pointer`, `header` or `cookie` by `name`, or the
