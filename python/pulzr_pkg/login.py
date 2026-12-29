@@ -14,8 +14,6 @@ FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:', 'json:',
 KINDS = ('form', 'wasm', 'telnet', 'http', 'inject')
 MAX_RULES = 16
 _IDENT = re.compile(r'[a-z_][a-z0-9_]{0,63}')
-# A des-ecb key: 8 printable ASCII characters, none of them : { or }.
-_DES_KEY = re.compile(r'[!-9;-z|~]{8}')
 # A cookie name, with * and ? as wildcards.
 _COOKIE_GLOB = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z?-]{1,128}")
 
@@ -26,6 +24,11 @@ class Refused(Exception):
 
 def ident(s):
     return _IDENT.fullmatch(s) is not None
+
+
+def des_key(k):
+    """A des-ecb key: 8 printable ASCII characters, none of them : { or }."""
+    return len(k) == 8 and all('!' <= c <= '~' and c not in ':{}' for c in k)
 
 
 def is_path(p):
@@ -43,7 +46,7 @@ def _expr_credentials(s, vars_out=None):
             return [u, p]
     if s.startswith('des-ecb:'):
         rest = s[len('des-ecb:'):]
-        if not _DES_KEY.fullmatch(rest[:8]) or rest[8:9] != ':':
+        if not des_key(rest[:8]) or rest[8:9] != ':':
             raise Refused('des-ecb takes an 8-character key: des-ecb:<key>:')
         return _expr_credentials(rest[9:], vars_out)
     for f in FUNCS:
