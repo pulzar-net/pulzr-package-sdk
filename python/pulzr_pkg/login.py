@@ -9,8 +9,15 @@ MAX_STEPS = 16
 MAX_REQUESTS = 8
 MAX_PROMPT = 64
 METHODS = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
-FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:', 'json:')
+FUNCS = ('md5hex:', 'sha1hex:', 'sha256hex:', 'b64:', 'urlenc:', 'json:',
+         'latin1:', 'utf8:', 'md5:', 'hex:', 'alnum:')
+KINDS = ('form', 'wasm', 'telnet', 'http', 'inject')
+MAX_RULES = 16
 _IDENT = re.compile(r'[a-z_][a-z0-9_]{0,63}')
+# A des-ecb key: 8 printable ASCII characters, none of them : { or }.
+_DES_KEY = re.compile(r'[!-9;-z|~]{8}')
+# A cookie name, with * and ? as wildcards.
+_COOKIE_GLOB = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z?-]{1,128}")
 
 
 class Refused(Exception):
@@ -34,6 +41,11 @@ def _expr_credentials(s, vars_out=None):
         u, sep, p = s[len('basic:'):].partition(':')
         if sep and ident(u) and ident(p):
             return [u, p]
+    if s.startswith('des-ecb:'):
+        rest = s[len('des-ecb:'):]
+        if not _DES_KEY.fullmatch(rest[:8]) or rest[8:9] != ':':
+            raise Refused('des-ecb takes an 8-character key: des-ecb:<key>:')
+        return _expr_credentials(rest[9:], vars_out)
     for f in FUNCS:
         if s.startswith(f):
             return _expr_credentials(s[len(f):], vars_out)
@@ -139,8 +151,8 @@ def check_recipe(r):
     """Raises Refused with what the platform refuses in one recipe."""
     if not ident(str(r.get('id', '')).replace('-', '_')):
         raise Refused(f'{r.get("id")!r} is not a recipe id')
-    if sum(k in r for k in ('form', 'wasm', 'telnet')) != 1:
-        raise Refused('a recipe is a form, a wasm or a telnet one, exactly one')
+    if sum(k in r for k in KINDS) != 1:
+        raise Refused('a recipe is a form, a wasm, a telnet, an http or an inject one, exactly one')
     names = r.get('credentials') or []
 
     def named(t, what):
@@ -170,6 +182,16 @@ def check_recipe(r):
         _check_steps(steps, '', names)
         for v in ((form.get('session') or {}).get('headers') or {}).values():
             no_credential(v, 'a session header')
+    if 'http' in r:
+        if 'password' not in names or set(names) - {'username', 'password'}:
+            raise Refused('an http recipe names password, and username if the device asks for one')
+        if any(k in r for k in ('expired', 'logout', 'rotate')):
+            raise Refused('an http recipe answers each challenge: it has no expired, logout or rotate')
+    if 'inject' in r:
+        if any(k in r for k in ('check', 'expired', 'logout', 'rotate')):
+            raise Refused('an inject recipe carries the login in each request: '
+                          'it has no check, expired, logout or rotate')
+        check_inject(r['inject'], named, no_credential, 'username' in names)
     check = r.get('check')
     if check is not None:
         if not is_path(check.get('path')):
@@ -209,6 +231,36 @@ def check_recipe(r):
         if logout.get('body') is not None:
             no_credential(logout['body'], 'logout: body')
         _uses_known_vars('logout', logout, _form_captures(form), 'no form step captures')
+
+
+def check_inject(rules, named, no_credential, has_username):
+    """An inject recipe's rules, beyond the schema."""
+    autofill = rules.get('autofill')
+    if autofill is not None:
+        for v in list((autofill.get('fields') or {}).values()) + [autofill.get('submit') or '']:
+            if '{{' in v:
+                raise Refused('inject: autofill fills in stand-ins, never a credential')
+    for i, rule in enumerate(rules.get('body') or []):
+        named(rule['value'], f'inject: body {i}: value')
+    for i, rule in enumerate(rules.get('query') or []):
+        if not is_path(rule.get('path')):
+            raise Refused(f'inject: query {i}: path is a path on the device, starting with /')
+        no_credential(rule['path'], f'inject: query {i}: path')
+        for name, value in rule['params'].items():
+            named(value, f'inject: query {i}: {name}')
+    for i, rule in enumerate(rules.get('cookies') or []):
+        if not _COOKIE_GLOB.fullmatch(rule['name']):
+            raise Refused(f'inject: cookies {i}: name is a cookie name, with * and ? as wildcards')
+        named(rule['value'], f'inject: cookies {i}: value')
+    for i, rule in enumerate(rules.get('answers') or []):
+        if not is_path(rule.get('path')):
+            raise Refused(f'inject: answers {i}: path is a path on the device, starting with /')
+        if '{{' in rule['username']:
+            raise Refused(f'inject: answers {i}: username is a stand-in, never a credential')
+    if rules.get('answers') and not has_username:
+        raise Refused('inject: answers need the recipe to name username')
+    if not any(rules.get(k) for k in ('body', 'query', 'cookies')):
+        raise Refused('inject needs a body, query or cookies rule, or nothing carries the login')
 
 
 def check_recipes(manifest):

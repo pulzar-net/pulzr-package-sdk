@@ -77,7 +77,7 @@ The credentials marked secret (`writeOnly` or `format: password`) are kept out
 of what a login hands on: a session holding one is refused, a module reading
 a device's answer sees `[credential]` where one was echoed, and a step's path
 may not hold one. The same goes for what a template made of them that reads
-them back (`basic:`, `b64:`, `urlenc:`, `json:`; a digest does not). An unmarked one,
+them back (every function but a digest: `basic:`, `b64:`, `hex:`, `des-ecb:`, ...). An unmarked one,
 such as a user name, may appear in a session or a page. A manifest that marks
 none has every credential secret.
 `pulzr-pkg validate` warns of an unmarked one whose name reads as a secret
@@ -100,14 +100,15 @@ then be taken as public.
 | `id` | the recipe's name, unique in the manifest |
 | `match` | which of the device's web servers it is for (`scheme`, `port`, `path`): a filter; the platform picks the origin, and how its certificate is checked, per device |
 | `credentials` | the fields of the manifest's `credentials` it uses; it is given no other |
-| `form`, `wasm` or `telnet` | how to sign in: declared HTTP steps, the module one step at a time, or a telnet console's prompts |
+| `form`, `wasm`, `telnet`, `http` or `inject` | how to sign in: declared HTTP steps, the module one step at a time, a telnet console's prompts, the device's own HTTP challenge, or the login put into every request |
 | `check` | a request that shows the session works (not for telnet) |
 | `expired` | how a forwarded answer shows the session is gone: a `status`, a redirect to a `location`, or text in the `body`; without it, a 401 |
 | `rotate` | how the device takes a new password (form recipes only): `steps`, run in a signed-in session with its captured values and `{{credential.new_password}}`, and the `password` to make (`length` 12 to 64, default 24; `symbols`). The platform makes the password, runs the steps, then signs in afresh with it and runs `check` to prove it took, putting the old one back if not. A recipe with `rotate` needs a `check`: a device that answers 200 to any password would prove nothing. Each `{{var.x}}` a rotate step uses must be captured by a form step or an earlier rotate step, so a rotation never fails halfway on one; a manifest may not declare `new_password` |
 | `logout` | the request that ends a session, sent as the platform closes it: `method`, `path`, `headers`, `body`, from values a form step captured (`{{var.x}}`), never a credential (not for telnet) |
 
 The platform signs in to Basic and Digest auth by itself: a device whose
-whole login is one of those needs no recipe.
+whole login is one of those needs no recipe, or an `http` one where it
+should answer whichever of the two the device asks for.
 
 ### Form recipes
 
@@ -127,10 +128,8 @@ Up to 16 steps, each a request on the device, by path:
 - `headers` and `body` are templates. `{{credential.<name>}}` is a credential
   the recipe names, `{{var.<name>}}` a value an earlier step captured.
   `{{basic:<user>:<password>}}` is a Basic `Authorization` value. Before space-separated
-  terms, `md5hex:`, `sha1hex:`, `sha256hex:`, `b64:`, `urlenc:` and `json:` apply a
-  function, and nest: `{{md5hex:credential.username ':' var.realm ':' credential.password}}`.
-  `json:` escapes for inside a JSON string, quotes not included:
-  `{"pass": "{{json:credential.password}}"}` holds any password.
+  terms, a function applies, and they nest: `{{md5hex:credential.username ':' var.realm ':' credential.password}}`.
+  See [Template functions](#template-functions).
   A `path` and the session's headers may not hold a credential.
 - `capture` names values from the response: `from` `body` between `after` and
   `before`, `json` at a JSON `pointer`, `header` or `cookie` by `name`, or the
@@ -202,6 +201,82 @@ characters, matched case-insensitively at the end of what the device sent:
 never a pattern, so a package cannot hand the platform a slow one. `user`
 and `password` are templates, as a form's body. The platform runs the
 session itself and keeps it; a telnet recipe has no `check` or `expired`.
+
+### HTTP recipes
+
+A device that asks for Basic or Digest auth, and which of the two is its own
+business, gets `"http": {}`:
+
+```json
+{"id": "camera", "credentials": ["username", "password"], "http": {}}
+```
+
+The platform sends each request as it is and answers the challenge of the
+first 401 (Digest when the device offers it, else Basic), then answers ahead
+on the requests after, as a browser does. A second 401 to an answered
+challenge is the login refused, unless it says only that the nonce is
+`stale`. The recipe names `password`, and `username` if the device asks for
+one. It may have a `check`; it has no `expired`, `logout` or `rotate`.
+
+### Inject recipes
+
+A device whose pages keep no session and send the login with every request,
+as some cameras' do, gets `inject`: the page signs in with stand-ins, and
+the platform puts the login in on the way to the device, so the browser never
+holds it.
+
+```json
+{
+  "id": "camera",
+  "credentials": ["username", "password"],
+  "inject": {
+    "autofill": {"fields": {"#username": "pulzr", "#password": "pulzr-saved"}, "submit": "#b_login"},
+    "body": [{"between": ["<passwd>", "</passwd>"], "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"}],
+    "query": [{"path": "/cgi-bin/getuid", "params": {"password": "{{alnum:credential.password}}"}}],
+    "cookies": [{"name": "ipc_*_password", "value": "{{hex:md5:latin1:credential.password}}"}],
+    "answers": [{"path": "/getUserConfigPwdEntrypt", "between": ["Username=\"", "\""], "username": "pulzr"}],
+    "refused": ["passwordError", "passwordLock"]
+  }
+}
+```
+
+| Key | |
+|---|---|
+| `autofill` | the stand-ins to fill the page in with, by selector, and the button to press: literal text, never a credential. The platform's page script does it; the forwarder ignores it |
+| `body` | in a request body (up to 1 MiB), what is between each pair of markers becomes the value |
+| `query` | on that path (slashes at either end aside), each named parameter is set: its first occurrence takes the value and later ones go, and one the request lacks is added at the end |
+| `cookies` | each cookie the page sends whose name matches (`*` and `?` as wildcards) takes the value, percent-encoded; none is added |
+| `answers` | in the device's answers on that path, the stored username between the markers reads as the stand-in, for a page that looks for the name it signed in with among the device's accounts. Needs the recipe to name `username` |
+| `refused` | a short 200 whose whole body (white space aside) is one of these is the login refused |
+
+At least one of `body`, `query` and `cookies` carries the login. An inject
+recipe has no `check`, `expired`, `logout` or `rotate`: there is no session
+to check or end.
+
+### Template functions
+
+Each applies to what follows it, and they nest, the outermost last. Text
+becomes bytes as UTF-8 unless `latin1:` says otherwise, and bytes left at
+the end read as Latin-1.
+
+| Function | |
+|---|---|
+| `md5hex:`, `sha1hex:`, `sha256hex:` | the digest, as lowercase hex |
+| `b64:` | base64 |
+| `urlenc:` | percent-encoded, all but `A-Z a-z 0-9 - . _ ~` |
+| `json:` | escaped for inside a JSON string, quotes not included: `{"pass": "{{json:credential.password}}"}` holds any password |
+| `latin1:` | text as Latin-1 bytes; a character past U+00FF becomes `?` |
+| `utf8:` | text as UTF-8 bytes |
+| `md5:` | the MD5 digest, as bytes |
+| `hex:` | bytes as lowercase hex |
+| `alnum:` | only `A-Z a-z 0-9` kept |
+| `des-ecb:<key>:` | DES-ECB with an 8-character key (printable ASCII, no `:`, `{` or `}`), zero-padded to whole blocks; nothing for nothing |
+
+**DES protects nothing.** It is there because some devices' pages send the
+password that way; the key is in the page for anyone to read.
+
+A digest does not give a secret back; every other function's output from a
+secret is kept out of sessions as the secret is.
 
 ## Testing
 

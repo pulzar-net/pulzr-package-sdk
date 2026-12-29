@@ -1,0 +1,1601 @@
+{
+ "about": "Login recipes and what they do, as data: pulzr_pkg.login, pulzr-codec's package host and wg-gateway-link are each tested against this table. recipes: what a checker refuses (null: nothing). templates: what a template renders to. inject: an inject recipe's rules on a request and an answer. challenges: the Authorization that answers an HTTP challenge, given its nonce count and cnonce (null: it cannot be answered).",
+ "recipes": [
+  {
+   "about": "an http recipe",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "http": {}
+   },
+   "refused": null
+  },
+  {
+   "about": "an http recipe for a device with only a password",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "password"
+    ],
+    "http": {}
+   },
+   "refused": null
+  },
+  {
+   "about": "an http recipe with a check",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "http": {},
+    "check": {
+     "path": "/"
+    }
+   },
+   "refused": null
+  },
+  {
+   "about": "an http recipe without the password",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username"
+    ],
+    "http": {}
+   },
+   "refused": "an http recipe names password, and username if the device asks for one"
+  },
+  {
+   "about": "an http recipe naming another credential",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password",
+     "pin"
+    ],
+    "http": {}
+   },
+   "refused": "an http recipe names password, and username if the device asks for one"
+  },
+  {
+   "about": "an http recipe with a logout",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "http": {},
+    "logout": {
+     "path": "/logout"
+    }
+   },
+   "refused": "an http recipe answers each challenge: it has no expired, logout or rotate"
+  },
+  {
+   "about": "an http recipe with expired",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "http": {},
+    "expired": {
+     "status": [
+      401
+     ]
+    }
+   },
+   "refused": "an http recipe answers each challenge: it has no expired, logout or rotate"
+  },
+  {
+   "about": "a form and an http recipe at once",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "form": {
+     "steps": [
+      {
+       "method": "POST",
+       "path": "/login",
+       "body": "p={{urlenc:credential.password}}"
+      }
+     ]
+    },
+    "http": {}
+   },
+   "refused": "a recipe is a form, a wasm, a telnet, an http or an inject one, exactly one"
+  },
+  {
+   "about": "a camera that takes the login in every request",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "autofill": {
+      "fields": {
+       "#username": "pulzr",
+       "#password": "pulzr-saved"
+      },
+      "submit": "#b_login"
+     },
+     "body": [
+      {
+       "between": [
+        "<userid>",
+        "</userid>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+      },
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "query": [
+      {
+       "path": "/cgi-bin/getuid",
+       "params": {
+        "username": "{{alnum:credential.username}}",
+        "password": "{{alnum:credential.password}}"
+       }
+      }
+     ],
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/getUserConfigPwdEntrypt",
+       "between": [
+        "Username=\"",
+        "\""
+       ],
+       "username": "pulzr"
+      }
+     ],
+     "refused": [
+      "passwordError",
+      "passwordLock"
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "about": "an inject recipe with cookies alone",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": null
+  },
+  {
+   "about": "an inject recipe that carries nothing",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "refused": [
+      "passwordError"
+     ]
+    }
+   },
+   "refused": "inject needs a body, query or cookies rule, or nothing carries the login"
+  },
+  {
+   "about": "an inject recipe with a check",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "autofill": {
+      "fields": {
+       "#username": "pulzr",
+       "#password": "pulzr-saved"
+      },
+      "submit": "#b_login"
+     },
+     "body": [
+      {
+       "between": [
+        "<userid>",
+        "</userid>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+      },
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "query": [
+      {
+       "path": "/cgi-bin/getuid",
+       "params": {
+        "username": "{{alnum:credential.username}}",
+        "password": "{{alnum:credential.password}}"
+       }
+      }
+     ],
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/getUserConfigPwdEntrypt",
+       "between": [
+        "Username=\"",
+        "\""
+       ],
+       "username": "pulzr"
+      }
+     ],
+     "refused": [
+      "passwordError",
+      "passwordLock"
+     ]
+    },
+    "check": {
+     "path": "/"
+    }
+   },
+   "refused": "an inject recipe carries the login in each request: it has no check, expired, logout or rotate"
+  },
+  {
+   "about": "an inject recipe with a logout",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "autofill": {
+      "fields": {
+       "#username": "pulzr",
+       "#password": "pulzr-saved"
+      },
+      "submit": "#b_login"
+     },
+     "body": [
+      {
+       "between": [
+        "<userid>",
+        "</userid>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+      },
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "query": [
+      {
+       "path": "/cgi-bin/getuid",
+       "params": {
+        "username": "{{alnum:credential.username}}",
+        "password": "{{alnum:credential.password}}"
+       }
+      }
+     ],
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/getUserConfigPwdEntrypt",
+       "between": [
+        "Username=\"",
+        "\""
+       ],
+       "username": "pulzr"
+      }
+     ],
+     "refused": [
+      "passwordError",
+      "passwordLock"
+     ]
+    },
+    "logout": {
+     "path": "/logout"
+    }
+   },
+   "refused": "an inject recipe carries the login in each request: it has no check, expired, logout or rotate"
+  },
+  {
+   "about": "autofill with a credential in it",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "autofill": {
+      "fields": {
+       "#password": "{{credential.password}}"
+      },
+      "submit": "#b"
+     },
+     "body": [
+      {
+       "between": [
+        "<userid>",
+        "</userid>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+      },
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "query": [
+      {
+       "path": "/cgi-bin/getuid",
+       "params": {
+        "username": "{{alnum:credential.username}}",
+        "password": "{{alnum:credential.password}}"
+       }
+      }
+     ],
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/getUserConfigPwdEntrypt",
+       "between": [
+        "Username=\"",
+        "\""
+       ],
+       "username": "pulzr"
+      }
+     ],
+     "refused": [
+      "passwordError",
+      "passwordLock"
+     ]
+    }
+   },
+   "refused": "inject: autofill fills in stand-ins, never a credential"
+  },
+  {
+   "about": "an answer that shows a credential",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "autofill": {
+      "fields": {
+       "#username": "pulzr",
+       "#password": "pulzr-saved"
+      },
+      "submit": "#b_login"
+     },
+     "body": [
+      {
+       "between": [
+        "<userid>",
+        "</userid>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+      },
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "query": [
+      {
+       "path": "/cgi-bin/getuid",
+       "params": {
+        "username": "{{alnum:credential.username}}",
+        "password": "{{alnum:credential.password}}"
+       }
+      }
+     ],
+     "cookies": [
+      {
+       "name": "ipc_*_username",
+       "value": "{{credential.username}}"
+      },
+      {
+       "name": "ipc_*_password",
+       "value": "{{hex:md5:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/a",
+       "between": [
+        "\"",
+        "\""
+       ],
+       "username": "{{credential.username}}"
+      }
+     ],
+     "refused": [
+      "passwordError",
+      "passwordLock"
+     ]
+    }
+   },
+   "refused": "inject: answers 0: username is a stand-in, never a credential"
+  },
+  {
+   "about": "answers without the username",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "password"
+    ],
+    "inject": {
+     "body": [
+      {
+       "between": [
+        "<passwd>",
+        "</passwd>"
+       ],
+       "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+      }
+     ],
+     "answers": [
+      {
+       "path": "/getUserConfigPwdEntrypt",
+       "between": [
+        "Username=\"",
+        "\""
+       ],
+       "username": "pulzr"
+      }
+     ]
+    }
+   },
+   "refused": "inject: answers need the recipe to name username"
+  },
+  {
+   "about": "a body rule with a credential the recipe does not name",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "body": [
+      {
+       "between": [
+        "<a>",
+        "</a>"
+       ],
+       "value": "{{credential.pin}}"
+      }
+     ]
+    }
+   },
+   "refused": "inject: body 0: value uses credential pin, which the recipe does not name"
+  },
+  {
+   "about": "a query rule with the login in its path",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "query": [
+      {
+       "path": "/x/{{credential.password}}",
+       "params": {
+        "p": "{{credential.password}}"
+       }
+      }
+     ]
+    }
+   },
+   "refused": "inject: query 0: path may not hold a credential"
+  },
+  {
+   "about": "a query rule for a whole URL",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "query": [
+      {
+       "path": "//elsewhere/x",
+       "params": {
+        "p": "{{credential.password}}"
+       }
+      }
+     ]
+    }
+   },
+   "refused": "inject: query 0: path is a path on the device, starting with /"
+  },
+  {
+   "about": "a cookie rule with a bracket",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "cookies": [
+      {
+       "name": "ipc_[ab]",
+       "value": "{{credential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": "inject: cookies 0: name is a cookie name, with * and ? as wildcards"
+  },
+  {
+   "about": "a transform there is not",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "form": {
+     "steps": [
+      {
+       "method": "POST",
+       "path": "/login",
+       "body": "p={{rot13:credential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": "{{rot13:credential.password}} is not a placeholder"
+  },
+  {
+   "about": "a DES key that is short",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "body": [
+      {
+       "between": [
+        "<a>",
+        "</a>"
+       ],
+       "value": "{{hex:des-ecb:short:credential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": "des-ecb takes an 8-character key: des-ecb:<key>:"
+  },
+  {
+   "about": "a DES key with no colon after it",
+   "recipe": {
+    "id": "camera",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "inject": {
+     "body": [
+      {
+       "between": [
+        "<a>",
+        "</a>"
+       ],
+       "value": "{{hex:des-ecb:WebLogincredential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": "des-ecb takes an 8-character key: des-ecb:<key>:"
+  },
+  {
+   "about": "the new transforms in a form body",
+   "recipe": {
+    "id": "web",
+    "credentials": [
+     "username",
+     "password"
+    ],
+    "form": {
+     "steps": [
+      {
+       "method": "POST",
+       "path": "/login",
+       "body": "p={{hex:md5:latin1:credential.password}}&q={{alnum:credential.password}}"
+      }
+     ]
+    }
+   },
+   "refused": null
+  }
+ ],
+ "templates": [
+  {
+   "about": "DES as the camera's own page makes it",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "52851dbd7918bbae"
+  },
+  {
+   "about": "DES, another password",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pulzr"
+   },
+   "rendered": "1946d37b53e07f95"
+  },
+  {
+   "about": "DES of exactly one block takes no padding block",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "abc12345"
+   },
+   "rendered": "2f4e9832369d62a8"
+  },
+  {
+   "about": "DES of two blocks",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "longerpassword!!"
+   },
+   "rendered": "ef5693a979bc0691ad996f0e423dcc3a"
+  },
+  {
+   "about": "DES of Latin-1 text",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "ecc757f56c9848e4"
+  },
+  {
+   "about": "DES of nothing is nothing",
+   "template": "{{hex:des-ecb:WebLogin:latin1:credential.username}}",
+   "credentials": {
+    "username": "",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "rendered": ""
+  },
+  {
+   "about": "DES of text as UTF-8, without latin1",
+   "template": "{{hex:des-ecb:WebLogin:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "fb8d92c6f38ca4967f5d3ac150b4c06b"
+  },
+  {
+   "about": "another DES key",
+   "template": "{{hex:des-ecb:Web-Log!:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "7fc24624fba3ebe8"
+  },
+  {
+   "about": "base64 of bytes",
+   "template": "{{b64:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "UoUdvXkYu64="
+  },
+  {
+   "about": "urlenc of bytes",
+   "template": "{{urlenc:des-ecb:WebLogin:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "R%85%1D%BDy%18%BB%AE"
+  },
+  {
+   "about": "md5 of Latin-1 bytes, then hex",
+   "template": "{{hex:md5:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "2ca67a2dbf3a2f52ef5126a2ae8f8a2f"
+  },
+  {
+   "about": "md5hex hashes UTF-8",
+   "template": "{{md5hex:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "12841e4ba5e37d2fbfc78458c6714ade"
+  },
+  {
+   "about": "md5 left as bytes reads as Latin-1",
+   "template": "{{md5:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "a"
+   },
+   "rendered": "\fÁu¹Àñ¶¨1Ãâiw&a"
+  },
+  {
+   "about": "alnum keeps A-Z, a-z and 0-9",
+   "template": "{{alnum:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "p@ss w0rd"
+   },
+   "rendered": "pssw0rd"
+  },
+  {
+   "about": "alnum drops letters past ASCII",
+   "template": "{{alnum:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "psswrd"
+  },
+  {
+   "about": "alnum of bytes reads them as Latin-1",
+   "template": "{{alnum:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "päss"
+   },
+   "rendered": "pss"
+  },
+  {
+   "about": "latin1 alone gives the text back",
+   "template": "{{latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pässwörd"
+   },
+   "rendered": "pässwörd"
+  },
+  {
+   "about": "latin1 makes a character past U+00FF a ?",
+   "template": "{{latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "p€ss"
+   },
+   "rendered": "p?ss"
+  },
+  {
+   "about": "utf8 bytes read back as Latin-1",
+   "template": "{{utf8:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pä"
+   },
+   "rendered": "pÃ¤"
+  },
+  {
+   "about": "hex of text is of its UTF-8",
+   "template": "{{hex:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pä"
+   },
+   "rendered": "70c3a4"
+  },
+  {
+   "about": "hex of Latin-1",
+   "template": "{{hex:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pä"
+   },
+   "rendered": "70e4"
+  },
+  {
+   "about": "json of Latin-1 bytes",
+   "template": "{{json:latin1:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "pä\""
+   },
+   "rendered": "pä\\\""
+  },
+  {
+   "about": "markers around a placeholder",
+   "template": "<passwd>{{hex:des-ecb:WebLogin:latin1:credential.password}}</passwd>",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "<passwd>52851dbd7918bbae</passwd>"
+  },
+  {
+   "about": "spaces inside the braces",
+   "template": "{{ hex:des-ecb:WebLogin:latin1:credential.password }}",
+   "credentials": {
+    "username": "admin",
+    "password": "admin"
+   },
+   "rendered": "52851dbd7918bbae"
+  },
+  {
+   "about": "md5hex of alnum",
+   "template": "{{md5hex:alnum:credential.password}}",
+   "credentials": {
+    "username": "admin",
+    "password": "p@ss w0rd"
+   },
+   "rendered": "be8464f517c9713d9b4dfd3ea1eed503"
+  }
+ ],
+ "rules": {
+  "autofill": {
+   "fields": {
+    "#username": "pulzr",
+    "#password": "pulzr-saved"
+   },
+   "submit": "#b_login"
+  },
+  "body": [
+   {
+    "between": [
+     "<userid>",
+     "</userid>"
+    ],
+    "value": "{{hex:des-ecb:WebLogin:latin1:credential.username}}"
+   },
+   {
+    "between": [
+     "<passwd>",
+     "</passwd>"
+    ],
+    "value": "{{hex:des-ecb:WebLogin:latin1:credential.password}}"
+   }
+  ],
+  "query": [
+   {
+    "path": "/cgi-bin/getuid",
+    "params": {
+     "username": "{{alnum:credential.username}}",
+     "password": "{{alnum:credential.password}}"
+    }
+   }
+  ],
+  "cookies": [
+   {
+    "name": "ipc_*_username",
+    "value": "{{credential.username}}"
+   },
+   {
+    "name": "ipc_*_password",
+    "value": "{{hex:md5:latin1:credential.password}}"
+   }
+  ],
+  "answers": [
+   {
+    "path": "/getUserConfigPwdEntrypt",
+    "between": [
+     "Username=\"",
+     "\""
+    ],
+    "username": "pulzr"
+   }
+  ],
+  "refused": [
+   "passwordError",
+   "passwordLock"
+  ]
+ },
+ "inject": [
+  {
+   "about": "the stand-ins between the markers become the login",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "<soap:Envelope><soap:Header>\t<userid>pulzr</userid>\t<passwd>pulzr-saved</passwd></soap:Header><soap:Body></soap:Body></soap:Envelope>",
+    "out": "<soap:Envelope><soap:Header>\t<userid>52851dbd7918bbae</userid>\t<passwd>5eb24780d8c2d0a272108a790e43b647</passwd></soap:Header><soap:Body></soap:Body></soap:Envelope>"
+   }
+  },
+  {
+   "about": "a body without the markers is left alone",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "{\"x\":1}",
+    "out": "{\"x\":1}"
+   }
+  },
+  {
+   "about": "a start marker without its end is left alone",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "<passwd>pulzr-saved",
+    "out": "<passwd>pulzr-saved"
+   }
+  },
+  {
+   "about": "every pair of markers",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "<passwd>a</passwd><passwd>b</passwd>",
+    "out": "<passwd>5eb24780d8c2d0a272108a790e43b647</passwd><passwd>5eb24780d8c2d0a272108a790e43b647</passwd>"
+   }
+  },
+  {
+   "about": "an empty value between markers",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "<passwd></passwd>",
+    "out": "<passwd>5eb24780d8c2d0a272108a790e43b647</passwd>"
+   }
+  },
+  {
+   "about": "an empty body",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "body": {
+    "in": "",
+    "out": ""
+   }
+  },
+  {
+   "about": "a path's query parameters are set",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "query": {
+    "path": "/cgi-bin/getuid",
+    "in": [
+     [
+      "username",
+      "pulzr"
+     ],
+     [
+      "timestamp",
+      "1"
+     ]
+    ],
+    "out": [
+     [
+      "username",
+      "admin"
+     ],
+     [
+      "timestamp",
+      "1"
+     ],
+     [
+      "password",
+      "aB3dE5gH7jK9mN2p"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "one it lacks is added at the end",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "query": {
+    "path": "/cgi-bin/getuid",
+    "in": [
+     [
+      "timestamp",
+      "1"
+     ]
+    ],
+    "out": [
+     [
+      "timestamp",
+      "1"
+     ],
+     [
+      "username",
+      "admin"
+     ],
+     [
+      "password",
+      "aB3dE5gH7jK9mN2p"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "the first of a repeated one takes the value, the rest go",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "query": {
+    "path": "/cgi-bin/getuid",
+    "in": [
+     [
+      "username",
+      "a"
+     ],
+     [
+      "t",
+      "1"
+     ],
+     [
+      "username",
+      "b"
+     ]
+    ],
+    "out": [
+     [
+      "username",
+      "admin"
+     ],
+     [
+      "t",
+      "1"
+     ],
+     [
+      "password",
+      "aB3dE5gH7jK9mN2p"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "slashes at either end do not matter",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "query": {
+    "path": "cgi-bin/getuid/",
+    "in": [
+     [
+      "username",
+      "pulzr"
+     ]
+    ],
+    "out": [
+     [
+      "username",
+      "admin"
+     ],
+     [
+      "password",
+      "aB3dE5gH7jK9mN2p"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "another path is left alone",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "query": {
+    "path": "/getUserConfig",
+    "in": [
+     [
+      "username",
+      "pulzr"
+     ]
+    ],
+    "out": [
+     [
+      "username",
+      "pulzr"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "alnum in a query",
+   "credentials": {
+    "username": "admin",
+    "password": "p@ss w0rd"
+   },
+   "query": {
+    "path": "/cgi-bin/getuid",
+    "in": [
+     [
+      "password",
+      "x"
+     ]
+    ],
+    "out": [
+     [
+      "password",
+      "pssw0rd"
+     ],
+     [
+      "username",
+      "admin"
+     ]
+    ]
+   }
+  },
+  {
+   "about": "cookies whose names match",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "cookie": {
+    "in": "ipc_10.0.0.112_username=pulzr; ipc_10.0.0.112_password=abc; ipc_10.0.0.112_webLanguage=en_us",
+    "out": "ipc_10.0.0.112_username=admin; ipc_10.0.0.112_password=c2f2824b3a64ac1e380b112e9ca61300; ipc_10.0.0.112_webLanguage=en_us"
+   }
+  },
+  {
+   "about": "a value is percent-encoded as a cookie's",
+   "credentials": {
+    "username": "ad min/é",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "cookie": {
+    "in": "ipc_x_username=pulzr",
+    "out": "ipc_x_username=ad%20min/%C3%A9"
+   }
+  },
+  {
+   "about": "a pair without = and an empty one",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "cookie": {
+    "in": "flag; ; ipc_x_username=pulzr",
+    "out": "flag; ipc_x_username=admin"
+   }
+  },
+  {
+   "about": "no cookie header, nothing added",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "cookie": {
+    "in": "",
+    "out": ""
+   }
+  },
+  {
+   "about": "the device's own account shows as the stand-in",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "answer": {
+    "path": "/getUserConfigPwdEntrypt",
+    "in": "<Accounts><Account Username=\"admin\" Group=\"Administrator\"/><Account Username=\"viewer\" Group=\"User\"/></Accounts>",
+    "out": "<Accounts><Account Username=\"pulzr\" Group=\"Administrator\"/><Account Username=\"viewer\" Group=\"User\"/></Accounts>"
+   }
+  },
+  {
+   "about": "another path is left alone",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "answer": {
+    "path": "/getUserConfig",
+    "in": "<Account Username=\"admin\"/>",
+    "out": "<Account Username=\"admin\"/>"
+   }
+  },
+  {
+   "about": "an empty username changes nothing",
+   "credentials": {
+    "username": "",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "answer": {
+    "path": "/getUserConfigPwdEntrypt",
+    "in": "<Account Username=\"\"/>",
+    "out": "<Account Username=\"\"/>"
+   }
+  },
+  {
+   "about": "a refused answer",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "refused": {
+    "in": "passwordError",
+    "is": true
+   }
+  },
+  {
+   "about": "with white space around it",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "refused": {
+    "in": " passwordLock\r\n",
+    "is": true
+   }
+  },
+  {
+   "about": "not the whole answer",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "refused": {
+    "in": "passwordErrorX",
+    "is": false
+   }
+  },
+  {
+   "about": "an empty answer",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "refused": {
+    "in": "",
+    "is": false
+   }
+  }
+ ],
+ "challenges": [
+  {
+   "about": "Basic",
+   "challenge": "Basic realm=\"router\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Basic YWRtaW46YUIzZEU1Z0g3aks5bU4ycA=="
+  },
+  {
+   "about": "Basic in lower case",
+   "challenge": "basic realm=\"router\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Basic YWRtaW46YUIzZEU1Z0g3aks5bU4ycA=="
+  },
+  {
+   "about": "Digest, qop auth",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"1d7b8ec4f0a687c4f6718208266d0aea\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "the second request on the same nonce",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\"",
+   "method": "GET",
+   "uri": "/index.html",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 2,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/index.html\", response=\"1df9fa653b347aadc8d3e6a8999806be\", qop=\"auth\", nc=00000002, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "RFC 2617's own example",
+   "challenge": "Digest realm=\"testrealm@host.com\", qop=\"auth,auth-int\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", opaque=\"5ccc069c403ebaf9f0171e9517f40e41\"",
+   "method": "GET",
+   "uri": "/dir/index.html",
+   "credentials": {
+    "username": "Mufasa",
+    "password": "Circle Of Life"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"Mufasa\", realm=\"testrealm@host.com\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/dir/index.html\", response=\"6629fae49393a05397450978507c4ef1\", opaque=\"5ccc069c403ebaf9f0171e9517f40e41\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "Digest without qop",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"0199760bff0cde1c7ee220ad15337fda\""
+  },
+  {
+   "about": "Digest, algorithm named",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\", algorithm=MD5",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"1d7b8ec4f0a687c4f6718208266d0aea\", algorithm=\"MD5\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "Digest MD5-sess",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\", algorithm=\"MD5-sess\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"f3d9634f1c2171461e205368762223ca\", algorithm=\"MD5-sess\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "Digest SHA-256",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\", algorithm=SHA-256",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"1d7b92b0d4900c27eb211489ede4f46198bd0729fe911f46c670a36402c030a5\", algorithm=\"SHA-256\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "Digest offered after Basic is taken",
+   "challenge": "Basic realm=\"r\", Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Digest username=\"admin\", realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", uri=\"/cgi-bin/snapshot.cgi?ch=1\", response=\"1d7b8ec4f0a687c4f6718208266d0aea\", qop=\"auth\", nc=00000001, cnonce=\"0a4f113b\""
+  },
+  {
+   "about": "a Basic realm named digest is still Basic",
+   "challenge": "Basic realm=\"digest\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Basic YWRtaW46YUIzZEU1Z0g3aks5bU4ycA=="
+  },
+  {
+   "about": "qop auth-int alone cannot be answered",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth-int\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": null
+  },
+  {
+   "about": "an algorithm there is not",
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\", algorithm=SHA-512-256",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": null
+  },
+  {
+   "about": "Digest without a nonce",
+   "challenge": "Digest realm=\"cam\", qop=\"auth\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": null
+  },
+  {
+   "about": "Bearer is neither",
+   "challenge": "Bearer realm=\"api\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": null
+  },
+  {
+   "about": "no challenge at all",
+   "challenge": "",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "aB3dE5gH7jK9mN2p"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": null
+  },
+  {
+   "about": "a UTF-8 password",
+   "challenge": "Basic realm=\"router\"",
+   "method": "GET",
+   "uri": "/cgi-bin/snapshot.cgi?ch=1",
+   "credentials": {
+    "username": "admin",
+    "password": "päss"
+   },
+   "nc": 1,
+   "cnonce": "0a4f113b",
+   "authorization": "Basic YWRtaW46cMOkc3M="
+  }
+ ],
+ "stale": [
+  {
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\", stale=true",
+   "stale": true
+  },
+  {
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", stale=\"TRUE\"",
+   "stale": true
+  },
+  {
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", stale=false",
+   "stale": false
+  },
+  {
+   "challenge": "Digest realm=\"cam\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\"",
+   "stale": false
+  }
+ ]
+}
