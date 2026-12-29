@@ -98,14 +98,21 @@
     "path": { "type": "string", "pattern": "^/(?!/)[^\\r\\n]*$" },
     "template": {
       "type": "string",
-      "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: json: before space-separated terms (credential.x, var.x, 'literal'), nestable."
+      "description": "Text with placeholders: {{credential.<name>}}, {{var.<captured>}}, {{basic:<user>:<password>}}, and md5hex: sha1hex: sha256hex: b64: urlenc: json: latin1: utf8: md5: hex: alnum: des-ecb:<8-character key>: before space-separated terms (credential.x, var.x, 'literal'), nestable."
     },
     "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
     "prompt": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S" },
+    "markers": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
     "recipe": {
       "type": "object",
       "required": ["id"],
-      "oneOf": [{ "required": ["form"] }, { "required": ["wasm"] }, { "required": ["telnet"] }],
+      "oneOf": [{ "required": ["form"] }, { "required": ["wasm"] }, { "required": ["telnet"] },
+                { "required": ["http"] }, { "required": ["inject"] }],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z_][a-z0-9_-]{0,63}$" },
         "title": { "type": "string", "maxLength": 80 },
@@ -143,6 +150,97 @@
         "wasm": {
           "type": "object",
           "description": "The module answers login events: {} for now.",
+          "additionalProperties": false
+        },
+        "http": {
+          "type": "object",
+          "description": "Answer the device's HTTP challenge, Basic or Digest, whichever it sends, with the recipe's username and password: {} for now.",
+          "additionalProperties": false
+        },
+        "inject": {
+          "type": "object",
+          "description": "For a device that keeps no session and wants the login in every request: the page signs in with stand-ins, and the platform puts the login in on the way to the device.",
+          "properties": {
+            "autofill": {
+              "type": "object",
+              "description": "Stand-ins the page is filled in with (selector to literal text, never a credential) and the button to press.",
+              "required": ["fields", "submit"],
+              "properties": {
+                "fields": {
+                  "type": "object",
+                  "maxProperties": 16,
+                  "additionalProperties": { "type": "string", "maxLength": 128 }
+                },
+                "submit": { "type": "string", "minLength": 1, "maxLength": 256 }
+              },
+              "additionalProperties": false
+            },
+            "body": {
+              "type": "array",
+              "description": "What is between each pair of markers in a request body becomes the value.",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": ["between", "value"],
+                "properties": { "between": { "$ref": "#/$defs/markers" }, "value": { "$ref": "#/$defs/template" } },
+                "additionalProperties": false
+              }
+            },
+            "query": {
+              "type": "array",
+              "description": "Query parameters set on a path.",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": ["path", "params"],
+                "properties": {
+                  "path": { "$ref": "#/$defs/path" },
+                  "params": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 16,
+                    "additionalProperties": { "$ref": "#/$defs/template" }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "cookies": {
+              "type": "array",
+              "description": "The value of each cookie the page sends whose name matches (* and ? as wildcards).",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": ["name", "value"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+                  "value": { "$ref": "#/$defs/template" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "answers": {
+              "type": "array",
+              "description": "In the device's answers on a path, the stored username between the markers reads as the stand-in.",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": ["path", "between", "username"],
+                "properties": {
+                  "path": { "$ref": "#/$defs/path" },
+                  "between": { "$ref": "#/$defs/markers" },
+                  "username": { "type": "string", "minLength": 1, "maxLength": 64 }
+                },
+                "additionalProperties": false
+              }
+            },
+            "refused": {
+              "type": "array",
+              "description": "A short answer whose whole body is one of these is the login refused.",
+              "maxItems": 16,
+              "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+            }
+          },
           "additionalProperties": false
         },
         "telnet": {

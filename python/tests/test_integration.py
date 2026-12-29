@@ -46,7 +46,7 @@ def test_a_recipe_is_a_form_or_a_wasm_one():
     m = copy.deepcopy(EXAMPLE)
     m['login'][1]['form'] = m['login'][0]['form']
     assert errors(m)
-    assert login.check_recipes(m) == ['login/1: a recipe is a form, a wasm or a telnet one, exactly one']
+    assert login.check_recipes(m) == ['login/1: a recipe is a form, a wasm, a telnet, an http or an inject one, exactly one']
 
 
 def test_a_recipe_uses_only_the_credentials_it_names():
@@ -136,6 +136,32 @@ def test_login_answers_as_the_shared_table_has_them():
     table = json.loads((pathlib.Path(__file__).parent / 'login_answers.json').read_text())
     for case in table['cases']:
         assert login.check_answer(case['answer']) == case['refused'], case['answer']
+
+
+def test_login_recipes_as_the_shared_table_has_them():
+    table = json.loads((pathlib.Path(__file__).parent / 'login_recipes.json').read_text())
+    for case in table['recipes']:
+        try:
+            login.check_recipe(case['recipe'])
+            refused = None
+        except login.Refused as e:
+            refused = str(e)
+        assert refused == case['refused'], case['about']
+    for case in table['templates']:
+        assert login.credentials_in(case['template']) in (['password'], ['username']), case['about']
+
+
+def test_http_and_inject_recipes_in_a_manifest():
+    table = json.loads((pathlib.Path(__file__).parent / 'login_recipes.json').read_text())
+    m = copy.deepcopy(EXAMPLE)
+    for case in table['recipes']:
+        if case['refused'] is None and ('http' in case['recipe'] or 'inject' in case['recipe']):
+            m['login'] = [case['recipe']]
+            assert errors(m) == [] and login.check_recipes(m) == [], case['about']
+    m['login'] = [{'id': 'camera', 'credentials': ['password'], 'http': {'digest': True}}]
+    assert errors(m)
+    m['login'] = [{'id': 'camera', 'credentials': ['password'], 'inject': {'body': [{'between': ['<p>'], 'value': 'x'}]}}]
+    assert errors(m)
 
 
 def test_a_secret_looking_credential_left_unmarked_is_warned_of():
