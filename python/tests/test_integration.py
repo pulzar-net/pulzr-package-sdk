@@ -46,7 +46,7 @@ def test_a_recipe_is_a_form_or_a_wasm_one():
     m = copy.deepcopy(EXAMPLE)
     m['login'][1]['form'] = m['login'][0]['form']
     assert errors(m)
-    assert login.check_recipes(m) == ['login/1: a recipe is a form, a wasm or a telnet one, exactly one']
+    assert login.check_recipes(m) == ['login/1: a recipe is a form, a wasm, a telnet, an http or an inject one, exactly one']
 
 
 def test_a_recipe_uses_only_the_credentials_it_names():
