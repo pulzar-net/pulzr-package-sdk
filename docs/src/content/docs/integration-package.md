@@ -136,6 +136,8 @@ Up to 16 steps, each a request on the device, by path:
   redirect's `location` (whole, or between `after` and `before`).
 - `expect` fails the login unless the response has one of the `status`es, sets
   the `cookie`, holds the `body` text and not the `not_body` text.
+- A 5xx that a step or the `check` did not expect is the device failing, not
+  the login refused: the platform keeps the login and says the device failed.
 - Cookies the device sets are sent on the steps after, as a browser would;
   `session.cookies` (default `true`) keeps them as the session, and
   `session.headers` adds headers (from captured values) to every request.
